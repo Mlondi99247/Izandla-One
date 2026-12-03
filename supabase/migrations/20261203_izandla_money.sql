@@ -188,8 +188,9 @@ create or replace function public.izandla_money_admin_review_submission(p_submis
 returns void language plpgsql security definer
 set search_path = pg_catalog, public, auth
 as $$
-declare v_submission public.izandla_money_submissions%rowtype;
-declare v_campaign public.izandla_money_campaigns%rowtype;
+declare
+  v_submission public.izandla_money_submissions%rowtype;
+  v_campaign public.izandla_money_campaigns%rowtype;
 begin
   if lower(coalesce(auth.jwt()->>'email','')) <> 'izandla.one@gmail.com' then
     raise exception 'Administrator access required.';
