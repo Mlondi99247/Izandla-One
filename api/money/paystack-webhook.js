@@ -26,3 +26,4 @@ module.exports=async function handler(req,res){
   return json(res,200,{received:true,updated:finalStatus});
  }catch(e){return json(res,500,{error:"Webhook processing failed: "+String(e.message||e).slice(0,180)});}
 };
+module.exports.config={api:{bodyParser:false}};
