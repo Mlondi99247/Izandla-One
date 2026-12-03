@@ -11,7 +11,7 @@ module.exports=async function handler(req,res){
   }
   const created=await paystack("/transferrecipient",{body:{type:"basa",name,account_number:account,bank_code:bankCode,currency:"ZAR"}});
   const data=created.data||{};
-  if(!data.recipient_code)throw new Error("Paystack did not return a verified recipient code.");
+  if(!data.recipient_code)throw new Error("Paystack did not return a valid recipient code.");
   const record={user_id:user.id,recipient_code:data.recipient_code,account_name:name,bank_name:data.details?.bank_name||"Bank account",account_last4:account.slice(-4),currency:"ZAR",verified_at:new Date().toISOString(),updated_at:new Date().toISOString()};
   await supabaseRest("izandla_money_recipients?on_conflict=user_id",{method:"POST",body:record,prefer:"resolution=merge-duplicates,return=representation"});
   // A verified destination can immediately release an existing R100+ approved balance into the payout queue.
