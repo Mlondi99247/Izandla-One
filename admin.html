@@ -465,7 +465,7 @@ async function activateDriver(id) {
 
   clearError();
   const {data:docs,error:docsError}=await db.from("izandla_driver_documents")
-    .select("document_type,review_status").eq("driver_id",Number(id));
+    .select("document_type,review_status").eq("driver_id",String(id));
   if(docsError){showError(docsError);return;}
   const identityOK=(docs||[]).some(x=>x.document_type==="identity"&&x.review_status==="approved");
   const licenceOK=(docs||[]).some(x=>x.document_type==="driver_licence"&&x.review_status==="approved");
@@ -475,7 +475,7 @@ async function activateDriver(id) {
   }
 
   const {error} = await db.rpc("izandla_admin_set_driver",{
-    p_driver_id:Number(id),
+    p_driver_id:String(id),
     p_approved:true
   });
 
@@ -492,7 +492,7 @@ async function deactivateDriver(id) {
   if (!confirm("Deactivate this driver?")) return;
 
   const {error} = await db.rpc("izandla_admin_set_driver",{
-    p_driver_id:Number(id),
+    p_driver_id:String(id),
     p_approved:false
   });
 
@@ -593,7 +593,7 @@ async function reviewRequest(id,approve) {
   const select=$("request-store-"+id);const storeId=select&&select.value?String(select.value):null;
   if(select&&approve&&!storeId){showError("Choose an approved store for this food order.");return;}
   if(!confirm(approve?"Verify and release this request?":"Reject this request?"))return;
-  const {error}=await db.rpc("izandla_admin_review_request",{p_request_id:Number(id),p_approve:approve,p_store_id:storeId});
+  const {error}=await db.rpc("izandla_admin_review_request",{p_request_id:String(id),p_approve:approve,p_store_id:storeId});
   if(error){showError(error);return;}notify(approve?"Request verified and routed.":"Request rejected.");await loadAll();
 }
 
