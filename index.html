@@ -634,6 +634,7 @@ function paintIzandlaMap(kind,a,b,route){
  if(kind==='request')requestRouteLayer=all;else foodRouteLayer=all;
  setTimeout(()=>map.invalidateSize(),100);
 }
+function routeUrlBundle(a,b){return {google_maps_url:'https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(a.lat+','+a.lon)+'&destination='+encodeURIComponent(b.lat+','+b.lon)+'&travelmode=driving',openstreetmap_url:'https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route='+a.lat+'%2C'+a.lon+'%3B'+b.lat+'%2C'+b.lon};}
 function routeLinks(a,b,containerId){
  const google='https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(a.lat+','+a.lon)+'&destination='+encodeURIComponent(b.lat+','+b.lon)+'&travelmode=driving';
  const osm='https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route='+a.lat+'%2C'+a.lon+'%3B'+b.lat+'%2C'+b.lon;
@@ -699,7 +700,8 @@ async function submitRequest(e){
 async function confirmRequestCheckout(){
  if(!pendingRequest)return;
  let r=pendingRequest,payment=$('requestPayment').value,isRide=isRideService(r.service);
- let details={pickup_address:r.pickup,dropoff_address:r.dropoff||null,estimated_distance_km:isRide?r.km:null,base_fare:isRide?20:null,per_km_rate:isRide?5:null,estimated_fare:r.fare,customer_notes:r.notes,source:'customer_web',payment_method:payment,payment_status:'pending',store_commission_percent:0,liquor_commission_percent:2,izandla_deduction_amount:5,izandla_deduction_trigger:'only_after_successful_completion'};
+ let routeData=requestRoutePoints?{pickup_coordinates:{lat:requestRoutePoints.pickup.lat,lon:requestRoutePoints.pickup.lon},dropoff_coordinates:{lat:requestRoutePoints.dropoff.lat,lon:requestRoutePoints.dropoff.lon},...routeUrlBundle(requestRoutePoints.pickup,requestRoutePoints.dropoff)}:{};
+ let details={pickup_address:r.pickup,dropoff_address:r.dropoff||null,estimated_distance_km:isRide?r.km:null,base_fare:isRide?20:null,per_km_rate:isRide?5:null,estimated_fare:r.fare,customer_notes:r.notes,source:'customer_web',payment_method:payment,payment_status:'pending',...routeData,store_commission_percent:0,liquor_commission_percent:2,izandla_deduction_amount:5,izandla_deduction_trigger:'only_after_successful_completion'};
  try{
   await insertRequest({service:r.service,customer_name:r.name,phone:r.phone,details,status:'new',verified:false,available_to_drivers:isDriverRequest(r.service)});
   contactWhatsApp(`IZANDLA ONE REQUEST\nService: ${r.service}\nName: ${r.name}\nWhatsApp: ${r.phone}\nPickup: ${r.pickup}\nDestination: ${r.dropoff||'Not supplied'}\nDistance: ${isRide?r.km+' km':'Not applicable'}\nEstimated fare: ${r.fare!==null?'R'+r.fare.toFixed(2):'Quote required'}\nPayment preference: ${payment}\nNotes: ${r.notes||'None'}`);
@@ -777,7 +779,8 @@ async function confirmFoodCheckout(){
  if(!km||km<=0)return toast('Calculate the automatic store-to-door route before placing the order.');
  let deliveryFee=20+km*5,total=subtotal+deliveryFee,commission=activeFoodStore?.type==='liquor'?2:0,payment=$('foodPayment').value;
  let items=foodCart.map(x=>({name:x.name,quantity:x.qty,unit_price:x.price,line_total:x.price*x.qty}));
- let details={source:'food_marketplace',store_id:activeFoodStore?.id||null,store_type:activeFoodStore?.type||null,store_name:activeFoodStore?.name||'Partner store',items,subtotal,delivery_distance_km:km,delivery_fee:deliveryFee,total,store_commission_percent:commission,izandla_deduction_amount:5,izandla_deduction_trigger:'only_after_successful_completion',payment_method:payment,payment_status:'pending',delivery_address:address,fulfilment_status:'awaiting_store_confirmation'};
+ let routeData=foodRoutePoints?{pickup_coordinates:{lat:foodRoutePoints.store.lat,lon:foodRoutePoints.store.lon},dropoff_coordinates:{lat:foodRoutePoints.destination.lat,lon:foodRoutePoints.destination.lon},pickup_address:foodRoutePoints.store.label,...routeUrlBundle(foodRoutePoints.store,foodRoutePoints.destination)}:{};
+ let details={source:'food_marketplace',store_id:activeFoodStore?.id||null,store_type:activeFoodStore?.type||null,store_name:activeFoodStore?.name||'Partner store',items,subtotal,delivery_distance_km:km,delivery_fee:deliveryFee,total,store_commission_percent:commission,izandla_deduction_amount:5,izandla_deduction_trigger:'only_after_successful_completion',payment_method:payment,payment_status:'pending',delivery_address:address,fulfilment_status:'awaiting_store_confirmation',...routeData};
  try{
   await insertRequest({service:'Food delivery',customer_name:name,phone,details,status:'new',verified:false,available_to_drivers:true});
   contactWhatsApp(`IZANDLA FOOD ORDER\nStore: ${details.store_name}\nCustomer: ${name}\nPhone: ${phone}\nDelivery: ${address}\nItems: ${items.map(i=>i.name+' x'+i.quantity).join(', ')}\nSubtotal: R${subtotal.toFixed(2)}\nDelivery fee: R${deliveryFee.toFixed(2)} (${km} km)\nTotal: R${total.toFixed(2)}\nStore commission: ${commission}%\nPayment preference: ${payment}\nIzandla R5 deduction only after successful completion`);
