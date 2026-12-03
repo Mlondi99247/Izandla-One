@@ -111,3 +111,52 @@ begin
   alter publication supabase_realtime add table public.izandla_requests;
 exception when duplicate_object then null;
 end $$;
+
+-- Admin request review: unverified customer requests are held until reviewed.
+create or replace function public.izandla_admin_review_request(
+  p_request_id bigint,
+  p_approve boolean,
+  p_store_id bigint default null
+)
+returns bigint
+language plpgsql
+security definer
+set search_path=pg_catalog,public,auth
+as $$
+declare v_id bigint; v_service text; v_store_id bigint;
+begin
+  if auth.uid() is null or lower(coalesce(auth.jwt()->>'email','')) <> 'izandla.one@gmail.com' then
+    raise exception 'Administrator access required.';
+  end if;
+  select service,store_id into v_service,v_store_id
+  from public.izandla_requests where id=p_request_id;
+  if not found then raise exception 'Request not found.'; end if;
+  if not coalesce(p_approve,false) then
+    update public.izandla_requests
+       set verified=false,available_to_drivers=false,status='cancelled'
+     where id=p_request_id returning id into v_id;
+    return v_id;
+  end if;
+  if lower(coalesce(v_service,'')) like '%food%' or lower(coalesce(v_service,'')) like '%meal%' then
+    v_store_id:=coalesce(p_store_id,v_store_id);
+    if v_store_id is null then raise exception 'Assign an approved store before approving this food order.'; end if;
+    update public.izandla_requests
+       set store_id=v_store_id,verified=true,available_to_drivers=false,status='new'
+     where id=p_request_id returning id into v_id;
+  else
+    update public.izandla_requests
+       set verified=true,
+           available_to_drivers=(
+             lower(coalesce(v_service,'')) like '%ride%'
+             or lower(coalesce(v_service,'')) like '%petrol%'
+             or lower(coalesce(v_service,'')) like '%diesel%'
+             or lower(coalesce(v_service,'')) like '%gas swap%'
+             or lower(coalesce(v_service,'')) like '%fuel%'
+           ),
+           status='new'
+     where id=p_request_id returning id into v_id;
+  end if;
+  return v_id;
+end $$;
+revoke all on function public.izandla_admin_review_request(bigint,boolean,bigint) from public,anon;
+grant execute on function public.izandla_admin_review_request(bigint,boolean,bigint) to authenticated;
