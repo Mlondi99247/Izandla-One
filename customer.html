@@ -548,7 +548,7 @@ db.auth.onAuthStateChange((event,session) => {
   }
 });
 
-async async function initialize() {
+async function initialize() {
   const {data,error} = await db.auth.getSession();
 
   if (error) {
@@ -565,7 +565,7 @@ async async function initialize() {
 // LOAD CUSTOMER DASHBOARD
 // ==========================================
 
-async async function loadDashboard(user) {
+async function loadDashboard(user) {
   if (!user) return;
 
   $("authSection").classList.add("hidden");
