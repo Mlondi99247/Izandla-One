@@ -13,7 +13,7 @@ module.exports=async function handler(req,res){
    if(!claimed.length)continue;
    try{
     const recipients=await supabaseRest("izandla_money_recipients?select=recipient_code&user_id=eq."+encodeURIComponent(payout.user_id));
-    if(!recipients[0]?.recipient_code)throw new Error("No verified payout destination.");
+    if(!recipients[0]?.recipient_code)throw new Error("No saved payout destination.");
     const reference=payout.provider_reference||("izm-"+String(payout.id).replace(/-/g,""));
     if(!payout.provider_reference)await supabaseRest("izandla_money_payouts?id=eq."+encodeURIComponent(payout.id),{method:"PATCH",body:{provider_reference:reference}});
     const amount=Math.round(Number(payout.amount)*100);
