@@ -149,6 +149,41 @@ footer {
   .jobs {grid-template-columns:1fr}
   .hero h1 {font-size:27px}
 }
+/* Recruitment refresh: calm, welcoming and mobile-first */
+body{background:linear-gradient(180deg,#eaf8ff 0,#f7fcff 320px,#f8fbff 100%);color:#102d43}
+header{background:linear-gradient(135deg,#075985 0%,#0284c7 52%,#38bdf8 100%);padding:25px 18px 36px;position:relative;overflow:hidden}
+header:after{content:"🤝🏿";position:absolute;right:5%;top:22px;font-size:clamp(64px,13vw,112px);opacity:.13;transform:rotate(-12deg);pointer-events:none}
+.brand{font-size:23px;letter-spacing:.2px}
+.slogan{font-size:11px;letter-spacing:1.6px;font-weight:800}
+.hero{padding-top:32px;max-width:650px}
+.hero h1{font-size:clamp(34px,7vw,54px);letter-spacing:-1.5px;line-height:1.04}
+.hero p{font-size:15px;max-width:570px}
+.tag{background:#e0f2fe;color:#075985;padding:8px 13px;letter-spacing:.5px}
+main{padding-top:22px}
+.panel{border:1px solid #d7edfb;border-radius:22px;padding:clamp(17px,4vw,25px);box-shadow:0 12px 34px #0759850c;margin-bottom:19px}
+h2{font-size:21px;letter-spacing:-.3px}
+.jobs{gap:11px}
+.job{border-radius:15px;padding:15px 13px;background:linear-gradient(145deg,#f0f9ff,#fff);border-color:#d7edfb;min-height:76px;display:flex;flex-direction:column;justify-content:center;gap:6px}
+.job strong{font-size:14px;color:#123b58}
+.job span{display:inline-flex;align-self:flex-start;border-radius:99px;padding:4px 9px;background:#dcfce7;color:#166534;font-size:10px;letter-spacing:.25px}
+label{font-size:13px;color:#173b55;margin:16px 0 7px}
+input,select,textarea{border:1px solid #c9dce9;border-radius:12px;padding:14px;background:#fbfdff;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{background:#fff;border-color:#0284c7;box-shadow:0 0 0 4px #38bdf822}
+input[type=file]{padding:11px;background:#f4faff}
+button,.btn{border-radius:13px;background:linear-gradient(110deg,#0369a1,#0ea5e9);box-shadow:0 5px 14px #0284c722;transition:transform .15s,box-shadow .15s}
+button:hover,.btn:hover{transform:translateY(-1px);box-shadow:0 8px 18px #0284c72b}
+button:focus-visible,.btn:focus-visible{outline:3px solid #f59e0b;outline-offset:3px}
+.secondary{background:#082b50}
+.notice{background:#f0f9ff;border-left:4px solid #38bdf8;border-radius:12px;padding:14px;font-size:13px}
+#message{border-radius:12px;padding:14px}
+.success{background:#dcfce7;color:#166534}
+.error{background:#fee2e2;color:#991b1b}
+.small{font-size:12px;line-height:1.7}
+#applicationForm{margin-top:10px}
+#submitBtn{margin-top:17px;min-height:52px;font-size:14px;letter-spacing:.3px}
+footer{line-height:1.9}
+@media(min-width:650px){main{padding-top:28px}.panel{padding:25px}.jobs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 
@@ -162,10 +197,7 @@ footer {
       <span class="tag">CAREERS & CONTRACT OPPORTUNITIES</span>
       <h1>Your Skills.<br>Your Opportunity.</h1>
       <p>
-        Join our growing professional network.
-        Apply as a driver or skilled construction professional.
-        Work independently while meeting agreed Izandla
-        standards and contract terms.
+        Bring your skills, build trusted working relationships and explore opportunities with Izandla One. Apply as a driver or skilled professional. We welcome reliable people who take pride in doing good work.
       </p>
     </div>
   </div>
@@ -178,16 +210,16 @@ footer {
   <div class="panel">
     <h2>Current recruitment opportunities</h2>
     <div class="jobs">
-      <div class="job"><strong>Drivers</strong><span>5 spaces</span></div>
+      <div class="job"><strong>Drivers</strong><span>APPLICATIONS OPEN</span></div>
       <div class="job"><strong>Roofing</strong><span>6 spaces</span></div>
-      <div class="job"><strong>Waterproofing</strong><span>5 spaces</span></div>
-      <div class="job"><strong>Plumbing</strong><span>5 spaces</span></div>
-      <div class="job"><strong>Painting</strong><span>5 spaces</span></div>
-      <div class="job"><strong>Air-conditioning</strong><span>5 spaces</span></div>
-      <div class="job"><strong>Renovations & Maintenance</strong><span>5 spaces</span></div>
+      <div class="job"><strong>Waterproofing</strong><span>APPLICATIONS OPEN</span></div>
+      <div class="job"><strong>Plumbing</strong><span>APPLICATIONS OPEN</span></div>
+      <div class="job"><strong>Painting</strong><span>APPLICATIONS OPEN</span></div>
+      <div class="job"><strong>Air-conditioning</strong><span>APPLICATIONS OPEN</span></div>
+      <div class="job"><strong>Renovations & Maintenance</strong><span>APPLICATIONS OPEN</span></div>
     </div>
     <p class="small">
-      These are current intake targets, not guaranteed employment.
+      Applications are welcome. Opportunities depend on client demand, skills verification and agreed contract terms.
       Selection depends on qualifications, verification, client demand
       and agreement between the parties.
     </p>
@@ -196,9 +228,7 @@ footer {
   <div class="panel">
     <h2>Apply to join Izandla One</h2>
     <p class="small">
-      Complete your details accurately. Supporting documents help
-      our team assess your experience and qualifications.
-      All applications are reviewed by Izandla administration.
+      Take your time and tell us about your skills. Your application is reviewed by the Izandla One team. You can apply from your phone in just a few simple steps.
     </p>
 
     <div id="message" role="status"></div>
@@ -409,10 +439,10 @@ form.addEventListener("submit", async function(e) {
   submitBtn.disabled = true;
   submitBtn.textContent = "SUBMITTING APPLICATION...";
 
+  const documentPaths = [];
+
   try {
     const data = Object.fromEntries(new FormData(form).entries());
-
-    const documentPaths = [];
 
     for (const file of files) {
       const path =
@@ -461,6 +491,11 @@ form.addEventListener("submit", async function(e) {
 
   } catch (error) {
     console.error(error);
+
+    if (documentPaths.length) {
+      const { error: cleanupError } = await db.storage.from(BUCKET).remove(documentPaths);
+      if (cleanupError) console.warn("Uploaded document cleanup needs attention:", cleanupError.message);
+    }
 
     showMessage(
       "We could not complete your application. Please check your internet connection and try again. If the problem continues, contact Izandla One on 079 510 0296. " +
