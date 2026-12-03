@@ -436,56 +436,6 @@ async function uploadDriverDocuments(){
  finally{button.disabled=false;button.textContent="UPLOAD DOCUMENTS SECURELY";}
 }
 
- currentUser = user;
-
- const metadata = user.user_metadata || {};
-
- // Ensure the application exists after email confirmation/login.
-
- await createDriverRecords(
-  user,
-  metadata.full_name || "",
-  metadata.phone || ""
- );
-
- const {data:driver,error} = await db
-  .from("izandla_drivers")
-  .select("id,full_name,verified,activated,available")
-  .eq("user_id",user.id)
-  .maybeSingle();
-
- if(error) throw error;
-
- if(!driver){
-  throw new Error(
-   "Driver record not found. Contact Izandla One administration."
-  );
- }
-
- hideSections();
-
- currentDriverId=driver.id;
- currentDriverAvailable=driver.available===true;
- updateAvailabilityUI();
-
- if(driver.verified === true && driver.activated === true){
-
-  $("dashboardSection").classList.remove("hidden");
-
-  $("driverWelcome").textContent =
-   "Welcome, " + (driver.full_name || "Driver") + ".";
-
-  await loadJobs(true);
-  startPolling();
-
- }else{
-
-  stopPolling();
-  $("pendingSection").classList.remove("hidden");
-
- }
-}
-
 /* REGISTRATION */
 
 $("registerForm").addEventListener("submit",async e=>{
