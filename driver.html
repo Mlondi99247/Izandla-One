@@ -150,8 +150,17 @@ a{color:#0879bd}
   <div class="message pending" style="display:block">
    <b>Your driver application is awaiting administration approval.</b>
   </div>
-  <p>Your profile has been registered. You cannot receive jobs until
-  Izandla One administration verifies and activates your account.</p>
+  <p>Your application is saved. Upload the required documents below. Administration will review them before activation.</p>
+  <div class="job">
+   <h3>Secure document upload</h3>
+   <p class="small">Required: identity document and valid driver licence. Add vehicle registration/licence where applicable. PDF, JPG or PNG only, maximum 8 MB each.</p>
+   <label>Identity document (ID / passport)</label><input id="docIdentity" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png">
+   <label>Driver licence</label><input id="docLicence" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png">
+   <label>Vehicle licence / registration (if applicable)</label><input id="docVehicle" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png">
+   <button id="uploadDocumentsButton" type="button" onclick="uploadDriverDocuments()">UPLOAD DOCUMENTS SECURELY</button>
+   <div id="documentUploadMessage" class="message"></div>
+   <p class="small">Documents are stored privately and can only be opened by you and authorised Izandla One administration.</p>
+  </div>
   <p><b>Administration contact:</b></p>
   <p>Phone: 079 510 0296<br>
   Email: Izandla.one@gmail.com</p>
@@ -164,6 +173,7 @@ a{color:#0879bd}
  <div class="card">
   <h2>Driver Dashboard</h2>
   <p id="driverWelcome"></p>
+  <div id="driverNotifications" class="message success" style="display:none"></div>
 
   <div class="message success" style="display:block">
    Your driver account is approved and activated.
@@ -233,7 +243,9 @@ let currentUser = null;
 let currentDriverId = null;
 let currentDriverAvailable = false;
 let pollingTimer = null;
+let approvalTimer = null;
 let jobsChannel = null;
+let driverStatusChannel = null;
 let audioContext = null;
 let soundEnabled = false;
 let knownJobIds = new Set();
@@ -334,7 +346,95 @@ async function createDriverRecords(user,name,phone){
 
 /* DRIVER APPROVAL STATUS */
 
-async function showDriverStatus(user){
+async function showDriverStatus(user,fromApprovalWatch=false){
+ currentUser=user;
+ const metadata=user.user_metadata||{};
+ await createDriverRecords(user,metadata.full_name||"",metadata.phone||"");
+ const {data:driver,error}=await db.from("izandla_drivers")
+  .select("id,full_name,verified,activated,available")
+  .eq("user_id",user.id).maybeSingle();
+ if(error)throw error;
+ if(!driver)throw new Error("Driver record not found. Contact Izandla One administration.");
+ const wasPending=$("pendingSection")&&!$("pendingSection").classList.contains("hidden");
+ hideSections();currentDriverId=driver.id;currentDriverAvailable=driver.available===true;updateAvailabilityUI();
+ if(driver.verified===true&&driver.activated===true){
+  $("dashboardSection").classList.remove("hidden");
+  $("driverWelcome").textContent="Welcome, "+(driver.full_name||"Driver")+".";
+  await loadDriverNotifications();
+  if(wasPending||fromApprovalWatch){
+   showDriverNotice("🎉 Verification successful! Your driver account is activated. Welcome to Izandla One — your dashboard is ready.","success");
+   if("Notification" in window&&Notification.permission==="granted"){
+    new Notification("Izandla One — Account approved",{body:"Your driver dashboard is now available."});
+   }
+  }
+  stopApprovalWatch();
+  await loadJobs(true);startPolling();
+ }else{
+  stopPolling();
+  $("pendingSection").classList.remove("hidden");
+  startApprovalWatch();
+ }
+}
+
+function showDriverNotice(message,type="success"){
+ const box=$("driverNotifications");if(!box)return;
+ box.className="message "+type;box.textContent=message;box.style.display="block";
+}
+
+async function loadDriverNotifications(){
+ const {data,error}=await db.from("izandla_notifications")
+  .select("id,title,body,read_at,created_at")
+  .eq("user_id",currentUser.id).order("created_at",{ascending:false}).limit(8);
+ if(error)return;
+ const unread=(data||[]).filter(n=>!n.read_at);
+ if(unread.length){
+  showDriverNotice(unread.map(n=>n.title+" — "+n.body).join("\n\n"),"success");
+  await db.from("izandla_notifications").update({read_at:new Date().toISOString()})
+   .in("id",unread.map(n=>n.id));
+ }
+}
+
+function startApprovalWatch(){
+ stopApprovalWatch();
+ driverStatusChannel=db.channel("driver-approval-"+currentUser.id)
+  .on("postgres_changes",{event:"UPDATE",schema:"public",table:"izandla_drivers",filter:"user_id=eq."+currentUser.id},()=>showDriverStatus(currentUser,true))
+  .subscribe();
+ approvalTimer=setInterval(async()=>{
+  if(!currentUser)return;
+  try{await showDriverStatus(currentUser,true)}catch(e){console.warn("Approval check:",e.message)}
+ },12000);
+}
+function stopApprovalWatch(){
+ if(approvalTimer){clearInterval(approvalTimer);approvalTimer=null;}
+ if(driverStatusChannel){db.removeChannel(driverStatusChannel);driverStatusChannel=null;}
+}
+
+async function uploadDriverDocuments(){
+ if(!currentUser||!currentDriverId){showMessage("documentUploadMessage","Sign in again before uploading documents.");return;}
+ const button=$("uploadDocumentsButton");button.disabled=true;button.textContent="UPLOADING…";
+ const fields=[["identity","docIdentity"],["driver_licence","docLicence"],["vehicle_document","docVehicle"]];
+ try{
+  let uploaded=0;
+  for(const [type,id] of fields){
+   const file=$(id).files&&$(id).files[0];if(!file)continue;
+   if(file.size>8*1024*1024)throw new Error(file.name+" is larger than 8 MB.");
+   if(!["application/pdf","image/jpeg","image/png"].includes(file.type))throw new Error(file.name+" must be a PDF, JPG or PNG.");
+   const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+   const path=currentUser.id+"/driver-"+currentDriverId+"-"+type+"-"+Date.now()+"-"+safeName;
+   const {error:uploadError}=await db.storage.from("izandla-private-documents").upload(path,file,{contentType:file.type,upsert:false});
+   if(uploadError)throw uploadError;
+   const {error:rowError}=await db.from("izandla_driver_documents").insert({
+    driver_id:currentDriverId,user_id:currentUser.id,document_type:type,
+    storage_path:path,original_name:file.name,review_status:"pending"
+   });
+   if(rowError){await db.storage.from("izandla-private-documents").remove([path]);throw rowError;}
+   $(id).value="";uploaded++;
+  }
+  if(!uploaded)throw new Error("Choose at least one document first.");
+  showMessage("documentUploadMessage",uploaded+" document(s) uploaded securely. Administration will review them.","success");
+ }catch(e){showMessage("documentUploadMessage",e.message||"Upload failed.");}
+ finally{button.disabled=false;button.textContent="UPLOAD DOCUMENTS SECURELY";}
+}
 
  currentUser = user;
 
@@ -900,6 +1000,7 @@ $("refreshButton").addEventListener("click",()=>{
 async function logout(){
 
  stopPolling();
+ stopApprovalWatch();
  currentUser = null;
  knownJobIds.clear();
  firstJobLoad = true;
