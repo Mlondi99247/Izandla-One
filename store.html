@@ -58,7 +58,15 @@ let user=null,storeId=null,storeName="Your Store",orders=[],filter="active",poll
 function message(id,text,type="error"){const el=$(id);el.textContent=text;el.className="message "+type}
 function showLogin(){stopLive();$("dashboard").classList.add("hidden");$("pendingCard").classList.add("hidden");$("loginCard").classList.remove("hidden")}
 async function loadIdentity(){
- const {data:{user:authUser},error}=await db.auth.getUser();if(error)throw error;if(!authUser) return showLogin();user=authUser;
+ // Read the persisted browser session first. getUser() by itself returns
+ // AuthSessionMissingError when the Store app is opened without a login.
+ const {data:sessionData,error:sessionError}=await db.auth.getSession();
+ if(sessionError)throw sessionError;
+ if(!sessionData.session){user=null;storeId=null;return showLogin();}
+ const {data:{user:authUser},error}=await db.auth.getUser();
+ if(error)throw error;
+ if(!authUser){user=null;storeId=null;return showLogin();}
+ user=authUser;
  const {data:profile,error:pe}=await db.from("izandla_profiles").select("role,store_id").eq("user_id",user.id).maybeSingle();
  if(pe)throw pe;
  if(!profile||profile.role!=="store"||!profile.store_id){$("loginCard").classList.add("hidden");$("dashboard").classList.add("hidden");$("pendingCard").classList.remove("hidden");$("pendingReason").textContent=pe?.message||"No approved store assignment was found for this login.";return}
@@ -121,7 +129,7 @@ async function logout(){stopLive();await db.auth.signOut();user=null;storeId=nul
 $("logoutButton").addEventListener("click",logout);$("pendingLogout").addEventListener("click",logout);$("refreshButton").addEventListener("click",()=>loadOrders());$("soundButton").addEventListener("click",()=>{if(soundOn){soundOn=false;$("soundStatus").textContent="Sound is off.";$("soundButton").textContent="ENABLE ORDER ALERT SOUND"}else enableSound()});
 document.querySelectorAll("[data-filter]").forEach(b=>b.addEventListener("click",()=>{filter=b.dataset.filter;document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x===b));renderOrders()}));
 db.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT")showLogin()});
-(async()=>{try{await loadIdentity()}catch(e){message("loginMessage","Could not load store access: "+e.message)}})();
+(async()=>{try{await loadIdentity()}catch(e){showLogin();message("loginMessage","Could not load store access: "+e.message)}})();
 </script>
 <script>
 if ("serviceWorker" in navigator) {
