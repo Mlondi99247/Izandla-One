@@ -449,8 +449,10 @@ async function reviewDriverDocument(id,status){
 }
 
 async function activateNtlakanipho(){
-  if(!confirm("Activate only the existing Ntlakanipho Ngwane account and send him an in-app welcome notification? This is the specifically authorised exception to the document rule."))return;
-  const {error}=await db.rpc("izandla_admin_activate_ntlakanipho_ngwane");
+  const email=prompt("Enter Ntlakanipho Ngwane's existing Izandla One sign-in email address:");
+  if(!email)return;
+  if(!confirm("Activate the account "+email.trim()+" for Ntlakanipho Ngwane without the standard document check, as specifically authorised? This will send an in-app welcome notification."))return;
+  const {error}=await db.rpc("izandla_admin_activate_ntlakanipho_ngwane",{p_email:email.trim().toLowerCase()});
   if(error){showError(error);return;}
   notify("Ntlakanipho Ngwane has been activated. His next sign-in will open the Driver Dashboard and show his welcome notification.");
   await loadAll();
