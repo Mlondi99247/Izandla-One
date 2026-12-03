@@ -119,6 +119,7 @@ $("payoutBtn").onclick=async()=>{
 };
 db.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_IN"&&session)setTimeout(()=>showApp(session.user),0);if(event==="SIGNED_OUT")location.reload();});
 start();
+setInterval(()=>{if(currentUser)loadWallet();},60000);
 </script>
 </body>
 </html>
