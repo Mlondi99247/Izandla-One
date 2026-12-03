@@ -206,6 +206,8 @@ Rides and food delivery: R20 base + R5/km. Store and restaurant commission: 0%. 
 <div class="back"><button class="btn outline smallbtn" onclick="showView('home')">← Home</button><h2>Izandla Food Marketplace</h2></div>
 <div class="food-banner"><div><span class="pill">IZANDLA ONE MARKETPLACE</span><h2>Good food. Great choices.</h2><p>Explore participating stores.</p></div><span style="font-size:48px">🍔</span></div>
 <div class="notice section">Temporary demo products only. Replace with approved store menus before launch.</div>
+<button class="btn outline" type="button" onclick="listenIzandlaVoice('food')">🎙️ Speak a food order</button>
+<p id="foodVoiceStatus" class="route-status">Say: “order one burger”. Review your basket before checkout.</p>
 <div class="field"><label>Search stores or menu items</label><input id="foodSearch" placeholder="Search burgers, chicken, groceries..." oninput="renderFood()"></div>
 <div class="actions">
 <button class="btn primary smallbtn" onclick="foodFilter('all')">All</button>
@@ -267,6 +269,8 @@ Rides and food delivery: R20 base + R5/km. Store and restaurant commission: 0%. 
 <div class="field"><label>Your name</label><input id="reqName" autocomplete="name" required></div>
 <div class="field"><label>WhatsApp number</label><input id="reqPhone" required inputmode="tel"></div>
 </div>
+<button class="btn outline" type="button" onclick="listenIzandlaVoice('ride')">🎙️ Speak pickup & destination</button>
+<div id="voiceStatus" class="route-status">Say: “Take me from Durban North to Queensburgh”.</div>
 <div class="two">
 <div class="field"><label>Pickup location</label><input id="reqPickup" placeholder="Search pickup address, suburb or landmark" required autocomplete="street-address"></div>
 <div class="field"><label>Destination / drop-off</label><input id="reqDropoff" placeholder="Search destination or landmark" autocomplete="street-address"></div>
@@ -786,6 +790,40 @@ async function confirmFoodCheckout(){
   contactWhatsApp(`IZANDLA FOOD ORDER\nStore: ${details.store_name}\nCustomer: ${name}\nPhone: ${phone}\nDelivery: ${address}\nItems: ${items.map(i=>i.name+' x'+i.quantity).join(', ')}\nSubtotal: R${subtotal.toFixed(2)}\nDelivery fee: R${deliveryFee.toFixed(2)} (${km} km)\nTotal: R${total.toFixed(2)}\nStore commission: ${commission}%\nPayment preference: ${payment}\nIzandla R5 deduction only after successful completion`);
   foodCart=[];updateFoodCart();$('foodCheckout').classList.add('hide');toast('Food order submitted. Store and delivery confirmation will follow.');
  }catch(e){toast('Order could not be submitted: '+e.message)}
+}
+
+
+/* Voice shortcuts: process only recognised order commands, not general conversation. */
+function listenIzandlaVoice(mode){
+ const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+ const status=$(mode==="food"?"foodVoiceStatus":"voiceStatus");
+ if(!Speech){status.textContent="Voice input is not supported in this browser. Use Chrome or enter details manually.";return}
+ const recognition=new Speech();
+ recognition.lang="en-ZA";recognition.interimResults=false;recognition.maxAlternatives=1;
+ status.textContent="Listening… speak your request now.";
+ recognition.onresult=event=>{
+  const phrase=String(event.results[0][0].transcript||"").trim();
+  const text=phrase.toLowerCase();
+  if(mode==="ride"){
+   const match=text.match(/(?:take me |ride |go )?from (.+?) to (.+)$/i);
+   if(match){
+    $("reqPickup").value=match[1].trim();$("reqDropoff").value=match[2].trim();
+    requestRouteKm=null;$("reqKm").value="";
+    status.textContent="Route captured: "+match[1]+" → "+match[2]+". Calculating road distance…";
+    if(typeof calculateRequestRoute==="function")calculateRequestRoute();
+   }else{status.textContent="I heard: “"+phrase+"”. Say: from [pickup] to [destination]."}
+  }else{
+   const quantityWords={one:1,two:2,three:3,four:4,five:5};
+   let qty=1;const q=text.match(/\b(one|two|three|four|five|[1-5])\b/);if(q)qty=Number(quantityWords[q[1]]||q[1]);
+   const candidates=activeFoodStore?foodItems.filter(x=>x.storeId===activeFoodStore.id):foodItems;
+   const match=candidates.find(x=>text.includes(String(x.name||"").toLowerCase()));
+   if(match){for(let n=0;n<qty;n++)addFoodItem(match.id);status.textContent="Added "+qty+" × "+match.name+". Check your basket before checkout."}
+   else{$("foodSearch").value=phrase;renderFood();status.textContent="I heard: “"+phrase+"”. Choose the matching item from the menu to confirm it."}
+  }
+ };
+ recognition.onerror=event=>{status.textContent="Voice input stopped: "+event.error+". You can still type your request."};
+ recognition.onend=()=>{if(status.textContent==="Listening… speak your request now.")status.textContent="No clear request was captured. Tap the microphone and try again."};
+ try{recognition.start()}catch(e){status.textContent="Microphone is already active. Please try again in a moment."}
 }
 
 /* Driver and store applications */
