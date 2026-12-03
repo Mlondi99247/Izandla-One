@@ -677,7 +677,7 @@ function openFoodCheckout(){
  `<div class="checkout-line total-line"><span>Order subtotal</span><strong>R${total.toFixed(2)}</strong></div><div class="checkout-line"><span>Delivery fee</span><strong>R20 + R5/km</strong></div><p class="small muted">Partner commission: ${commission}%. Izandla R5 deduction only after successful completion.</p>`;
  $('foodCheckout').classList.remove('hide');$('foodCheckout').scrollIntoView({behavior:'smooth',block:'start'});
 }
-async function confirmFoodCheckout(){
+async async function confirmFoodCheckout(){
  if(!foodCart.length)return;
  let name=$('foodCustomerName').value.trim(),phone=$('foodCustomerPhone').value.trim(),address=$('foodDeliveryAddress').value.trim();
  if(!name||!phone||!address)return toast('Enter your name, WhatsApp number and delivery address.');
