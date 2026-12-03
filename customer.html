@@ -260,6 +260,8 @@ footer {
     <h2>🏆 My Cashback Rewards</h2>
 
     <h3>50% Cashback Programme</h3>
+    <div class="stat"><strong id="cashbackTotal">R0.00</strong><div class="small">Estimated cashback on qualifying completed rides / delivery fees (pending server verification)</div></div>
+    <div id="cashbackBreakdown" class="small">No qualifying cashback milestones yet.</div>
     <p>Every third successful qualifying transaction earns 50% cashback on that transaction.</p>
 
     <div class="progress">
@@ -305,6 +307,7 @@ footer {
     <div class="stat"><strong>R10</strong><div class="small">Invite a new customer. Get one R10 reward after their first successful ride or order.</div></div>
     <div class="stat"><strong>50% cashback</strong><div class="small">Every 3rd, 6th, 9th and subsequent qualifying successful ride/order earns cashback equal to half the eligible ride or delivery fee.</div></div>
     <div class="stat"><strong>Driver earnings</strong><div class="small">Apply as a driver, get verified, go online and accept available rides or deliveries. Earnings depend on completed jobs and agreed fares.</div></div>
+    <div class="notice">Creator video campaigns: no sponsor-funded campaigns are published yet. Video upload rewards will only appear here when a sponsor budget and campaign rules are verified.</div>
     <h3>Invite and Earn</h3>
     <p>Invite friends and family. Earn <strong>R10 once</strong> when each person you invite completes their first successful ride or order. Cancelled and failed transactions do not qualify.</p>
 
@@ -637,6 +640,20 @@ async function loadOrders() {
       String(order.status || "").toLowerCase()
     )
   );
+
+  const chronological = [...successful].sort((a,b) =>
+    new Date(a.created_at || 0) - new Date(b.created_at || 0)
+  );
+  const cashbackRows = chronological.filter((order,index) => (index + 1) % 3 === 0);
+  const estimatedCashback = cashbackRows.reduce((sum,order) => {
+    const details = order.details || {};
+    const eligibleFee = Number(details.delivery_fee ?? details.estimated_fare ?? 0);
+    return sum + (Number.isFinite(eligibleFee) ? eligibleFee * 0.5 : 0);
+  },0);
+  $("cashbackTotal").textContent = "R" + estimatedCashback.toFixed(2);
+  $("cashbackBreakdown").textContent = cashbackRows.length
+    ? cashbackRows.length + " milestone(s) reached. Amounts remain estimates until verified and credited."
+    : "Your next cashback milestone is your 3rd successful transaction.";
 
   $("totalOrders").textContent = orders.length;
   $("successfulOrders").textContent = successful.length;
