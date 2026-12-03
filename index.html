@@ -617,7 +617,7 @@ async function confirmRequestCheckout(){
 }
 async function insertRequest(payload){
  const session=await initDB().auth.getSession();
- const referralCode=(()=>{try{return sessionStorage.getItem('iz_referral_code')}catch(e){return null}})();
+ const referralCode=(()=>{try{return sessionStorage.getItem('iz_referral_code')}catch(e){return null}})() || user?.user_metadata?.referral_code || null;
  const details={...(payload.details||{}),...(referralCode?{referral_code:referralCode}:{}),...(user?.id?{customer_user_id:user.id}:{})};
  const row={...payload,details,customer_user_id:user?.id||session.data?.session?.user?.id||null,verified:true};
  let {error}=await initDB().from('izandla_requests').insert(row);
