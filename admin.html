@@ -541,7 +541,7 @@ function renderRequests() {
   });
 }
 async function reviewRequest(id,approve) {
-  const select=$("request-store-"+id);const storeId=select&&select.value?Number(select.value):null;
+  const select=$("request-store-"+id);const storeId=select&&select.value?String(select.value):null;
   if(select&&approve&&!storeId){showError("Choose an approved store for this food order.");return;}
   if(!confirm(approve?"Verify and release this request?":"Reject this request?"))return;
   const {error}=await db.rpc("izandla_admin_review_request",{p_request_id:Number(id),p_approve:approve,p_store_id:storeId});
