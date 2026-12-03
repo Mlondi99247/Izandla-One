@@ -162,4 +162,4 @@ begin
   return v_id;
 end $$;
 revoke all on function public.izandla_admin_review_request(bigint,boolean,text) from public,anon;
-grant execute on function public.izandla_admin_review_request(bigint,boolean,bigint) to authenticated;
+grant execute on function public.izandla_admin_review_request(bigint,boolean,text) to authenticated;
