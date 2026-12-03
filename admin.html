@@ -182,7 +182,7 @@ footer {text-align:center;padding:25px;color:var(--muted)}
   <div class="tabs" style="margin-top:18px">
     <button class="active" onclick="showTab('drivers',this)">Drivers</button>
     <button onclick="showTab('jobs',this)">Recruitment</button>
-    <button onclick="showTab('partners',this)">Partners</button>
+    <button onclick="showTab('partners',this)">Partners</button><button onclick="showTab('requests',this)">Customer Requests</button>
   </div>
 
   <div id="error"></div>
@@ -200,7 +200,7 @@ footer {text-align:center;padding:25px;color:var(--muted)}
     <div id="jobList">Loading applications...</div>
   </div>
 
-  <div id="partners" class="card hidden">
+  <div id="requests" class="card hidden"><h2>Customer Requests</h2><p class="small">Review customer requests before dispatch.</p><div id="requestList">Loading requests...</div></div><div id="partners" class="card hidden">
     <h2>Business Partner Applications</h2>
     <p class="small">Stores, restaurants, liquor stores and other partners.</p>
     <div id="partnerList">Loading partners...</div>
@@ -230,6 +230,8 @@ const db = window.supabase.createClient(
 let drivers = [];
 let jobs = [];
 let partners = [];
+let requests = [];
+let stores = [];
 let currentUser = null;
 
 const $ = id => document.getElementById(id);
@@ -319,7 +321,7 @@ async function logout() {
 }
 
 function showTab(tab,button) {
-  ["drivers","jobs","partners"].forEach(id=>{
+  ["drivers","jobs","partners","requests"].forEach(id=>{
     $(id).classList.toggle("hidden",id!==tab);
   });
 
@@ -337,20 +339,14 @@ async function loadAll() {
   $("partnerList").textContent = "Loading...";
 
   const results = await Promise.all([
-    db.from("izandla_drivers")
-      .select("*")
-      .order("created_at",{ascending:false}),
-
-    db.from("izandla_applications")
-      .select("*")
-      .order("created_at",{ascending:false}),
-
-    db.from("izandla_partner_applications")
-      .select("*")
-      .order("created_at",{ascending:false})
+    db.from("izandla_drivers").select("*").order("created_at",{ascending:false}),
+    db.from("izandla_applications").select("*").order("created_at",{ascending:false}),
+    db.from("izandla_partner_applications").select("*").order("created_at",{ascending:false}),
+    db.from("izandla_requests").select("id,service,customer_name,phone,details,status,verified,store_id,created_at").order("created_at",{ascending:false}).limit(100),
+    db.from("izandla_stores").select("id,name").order("name",{ascending:true})
   ]);
 
-  const labels = ["Drivers","Recruitment","Partners"];
+  const labels = ["Drivers","Recruitment","Partners","Requests","Stores"];
   const errors = results
     .map((result,i)=>result.error ?
       labels[i]+": "+result.error.message : null)
@@ -363,6 +359,8 @@ async function loadAll() {
   drivers = results[0].data || [];
   jobs = results[1].data || [];
   partners = results[2].data || [];
+  requests = results[3].data || [];
+  stores = results[4].data || [];
 
   $("driverCount").textContent = drivers.length;
   $("jobCount").textContent = jobs.length;
@@ -371,6 +369,7 @@ async function loadAll() {
   renderDrivers();
   renderJobs();
   renderPartners();
+  renderRequests();
 }
 
 function renderDrivers() {
@@ -511,6 +510,42 @@ async function updateJob(id,status) {
 
   notify("Recruitment application updated.");
   await loadAll();
+}
+
+
+function renderRequests() {
+  const box = $("requestList");
+  if (!requests.length) { box.textContent = "No customer requests found."; return; }
+  box.innerHTML = "";
+  requests.forEach(r => {
+    const d = r.details && typeof r.details === "object" ? r.details : {};
+    const el = document.createElement("article");
+    el.className = "application";
+    const title = document.createElement("h3");
+    title.textContent = "Request #" + r.id + " · " + (r.service || "Service");
+    const info = document.createElement("p");
+    info.textContent = "Customer: " + (r.customer_name || "") + " · " + (r.phone || "") + "\n" + JSON.stringify(d);
+    const status = document.createElement("p");
+    status.textContent = "Status: " + (r.status || "new") + " · " + (r.verified ? "Verified" : "Awaiting review");
+    el.append(title,info,status);
+    if (/food|meal/i.test(r.service || "")) {
+      const label = document.createElement("label"); label.textContent = "Assign approved store";
+      const select = document.createElement("select"); select.id = "request-store-" + r.id;
+      const empty = document.createElement("option"); empty.value = ""; empty.textContent = "Choose store"; select.appendChild(empty);
+      stores.forEach(s => { const o=document.createElement("option");o.value=s.id;o.textContent=s.name; if(String(s.id)===String(r.store_id))o.selected=true;select.appendChild(o);});
+      el.append(label,select);
+    }
+    const approve=document.createElement("button");approve.textContent="VERIFY & RELEASE";approve.addEventListener("click",()=>reviewRequest(r.id,true));
+    const reject=document.createElement("button");reject.textContent="REJECT";reject.className="danger";reject.addEventListener("click",()=>reviewRequest(r.id,false));
+    el.append(approve,reject);box.appendChild(el);
+  });
+}
+async function reviewRequest(id,approve) {
+  const select=$("request-store-"+id);const storeId=select&&select.value?Number(select.value):null;
+  if(select&&approve&&!storeId){showError("Choose an approved store for this food order.");return;}
+  if(!confirm(approve?"Verify and release this request?":"Reject this request?"))return;
+  const {error}=await db.rpc("izandla_admin_review_request",{p_request_id:Number(id),p_approve:approve,p_store_id:storeId});
+  if(error){showError(error);return;}notify(approve?"Request verified and routed.":"Request rejected.");await loadAll();
 }
 
 function renderPartners() {
