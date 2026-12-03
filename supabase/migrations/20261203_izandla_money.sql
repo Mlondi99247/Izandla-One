@@ -50,7 +50,7 @@ create table if not exists public.izandla_money_submissions (
   id uuid primary key default gen_random_uuid(),
   campaign_id uuid not null references public.izandla_money_campaigns(id) on delete restrict,
   user_id uuid not null references auth.users(id) on delete cascade,
-  proof_url text,
+  proof_url text check (proof_url is null or proof_url ~* '^https?://'),
   response_data jsonb not null default '{}'::jsonb,
   status text not null default 'pending_review'
     check (status in ('pending_review','approved','rejected')),
