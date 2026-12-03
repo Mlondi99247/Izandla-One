@@ -29,11 +29,11 @@ module.exports=async function handler(req,res){
     }
     results.push({id:payout.id,status:data.status||"processing"});
    }catch(e){
-    if(!accepted){
+    if(!accepted&&!e.uncertain){
      await supabaseRest("izandla_money_payouts?id=eq."+encodeURIComponent(payout.id),{method:"PATCH",body:{status:"failed",failure_reason:String(e.message||e).slice(0,250),processed_at:new Date().toISOString()}});
      await supabaseRest("izandla_money_ledger?source_type=eq.payout&source_id=eq."+encodeURIComponent(payout.id)+"&entry_type=eq.debit",{method:"PATCH",body:{status:"reversed"}});
     }
-    results.push({id:payout.id,status:accepted?"processing":"failed"});
+    results.push({id:payout.id,status:accepted||e.uncertain?"processing":"failed"});
    }
   }
   return json(res,200,{ok:true,processed:results.length,results});
