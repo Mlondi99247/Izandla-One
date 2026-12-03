@@ -31,7 +31,7 @@ module.exports=async function handler(req,res){
   }
   return json(res,202,{ok:true,status:"processing",message:data.status==="otp"?"Paystack requires OTP approval. Turn on the approved automated transfer setting before expecting automatic payouts.":"Paystack accepted the transfer. Final status will arrive by webhook."});
  }catch(e){
-  if(payout?.id&&!providerAccepted){
+  if(payout?.id&&!providerAccepted&&!e.uncertain){
    try{
     await supabaseRest("izandla_money_payouts?id=eq."+encodeURIComponent(payout.id),{method:"PATCH",body:{status:"failed",failure_reason:String(e.message||"Transfer failed").slice(0,300),processed_at:new Date().toISOString()}});
     await supabaseRest("izandla_money_ledger?source_type=eq.payout&source_id=eq."+encodeURIComponent(payout.id)+"&entry_type=eq.debit",{method:"PATCH",body:{status:"reversed"}});
