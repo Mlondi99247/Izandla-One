@@ -736,17 +736,24 @@ async function loadJobs(initial=false){
 
    const details = document.createElement("p");
 
+   const info=job.details && typeof job.details==='object' ? job.details : {};
+   const route=info.pickup_address || info.delivery_address || info.pickup || 'Pickup details shown after acceptance';
+   const destination=info.dropoff_address || info.destination || 'Destination / delivery address';
+   const fare=info.estimated_fare ?? info.delivery_fee;
    details.textContent =
     "Customer: " + (job.customer_name || "Customer") +
     "\nContact: " + (job.phone || "Not provided") +
+    "\nPickup: " + route +
+    "\nDestination: " + destination +
+    (fare!==undefined && fare!==null ? "\nEstimated fee: R"+Number(fare).toFixed(2) : "") +
     "\nStatus: " + (job.status || "Available");
 
    const extra = document.createElement("p");
 
    if(job.details){
-    extra.textContent = typeof job.details === "string"
-     ? job.details
-     : JSON.stringify(job.details);
+    const info=typeof job.details === "string" ? (()=>{try{return JSON.parse(job.details)}catch(e){return {notes:job.details}}})() : job.details;
+    const items=Array.isArray(info.items) ? info.items.map(x=>(x.name||'Item')+' × '+(x.quantity||1)).join(', ') : '';
+    extra.textContent = [info.store_name ? 'Store: '+info.store_name : '',items ? 'Order: '+items : '',info.customer_notes ? 'Notes: '+info.customer_notes : '',info.delivery_address ? 'Delivery: '+info.delivery_address : ''].filter(Boolean).join('\n');
    }
 
    const claim = document.createElement("button");
