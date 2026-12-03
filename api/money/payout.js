@@ -1,7 +1,7 @@
 const {json,requireUser,paystack,supabaseRest,PAYSTACK_SECRET_KEY}=require("../../lib/izandla-money");
 module.exports=async function handler(req,res){
  if(req.method!=="POST"){res.setHeader("Allow","POST");return json(res,405,{error:"Method not allowed"});}
- let payout=null;
+ let payout=null,providerAccepted=false;
  try{
   const user=await requireUser(req),id=String(req.body?.payout_id||"");
   if(!PAYSTACK_SECRET_KEY)return json(res,503,{error:"Automatic payouts are not enabled yet. Izandla must add its Paystack secret key to Vercel server environment variables."});
@@ -21,6 +21,7 @@ module.exports=async function handler(req,res){
   const amount=Math.round(Number(payout.amount)*100);
   if(!Number.isSafeInteger(amount)||amount<10000)throw new Error("Payout amount is below R100 or invalid.");
   const transfer=await paystack("/transfer",{body:{source:"balance",amount,currency:"ZAR",recipient:recipients[0].recipient_code,reference,reason:"Izandla One approved activity earnings"}});
+  providerAccepted=true;
   const data=transfer.data||{};
   await supabaseRest("izandla_money_payouts?id=eq."+encodeURIComponent(id),{method:"PATCH",body:{status:"processing",provider_transfer_code:data.transfer_code||null,provider_reference:reference,failure_reason:data.status==="otp"?"Paystack OTP approval is required; automated release is not enabled yet.":null}});
   if(data.status==="success"){
@@ -30,7 +31,7 @@ module.exports=async function handler(req,res){
   }
   return json(res,202,{ok:true,status:"processing",message:data.status==="otp"?"Paystack requires OTP approval. Turn on the approved automated transfer setting before expecting automatic payouts.":"Paystack accepted the transfer. Final status will arrive by webhook."});
  }catch(e){
-  if(payout?.id){
+  if(payout?.id&&!providerAccepted){
    try{
     await supabaseRest("izandla_money_payouts?id=eq."+encodeURIComponent(payout.id),{method:"PATCH",body:{status:"failed",failure_reason:String(e.message||"Transfer failed").slice(0,300),processed_at:new Date().toISOString()}});
     await supabaseRest("izandla_money_ledger?source_type=eq.payout&source_id=eq."+encodeURIComponent(payout.id)+"&entry_type=eq.debit",{method:"PATCH",body:{status:"reversed"}});
