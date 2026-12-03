@@ -155,7 +155,7 @@ footer {text-align:center;padding:25px;color:var(--muted)}
     <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
       <div>
         <h2 style="margin:0">Administration Dashboard</h2>
-        <p class="small" id="adminEmail"></p>
+        <p class="small" id="adminEmail"></p><p><a href="/store.html">Open Store Partner Portal</a></p>
       </div>
       <div>
         <button onclick="loadAll()">↻ Refresh</button>
@@ -426,14 +426,10 @@ async function activateDriver(id) {
 
   clearError();
 
-  const {error} = await db
-    .from("izandla_drivers")
-    .update({
-      verified:true,
-      activated:true,
-      available:false
-    })
-    .eq("id",id);
+  const {error} = await db.rpc("izandla_admin_set_driver",{
+    p_driver_id:Number(id),
+    p_approved:true
+  });
 
   if (error) {
     showError(error);
@@ -447,13 +443,10 @@ async function activateDriver(id) {
 async function deactivateDriver(id) {
   if (!confirm("Deactivate this driver?")) return;
 
-  const {error} = await db
-    .from("izandla_drivers")
-    .update({
-      activated:false,
-      available:false
-    })
-    .eq("id",id);
+  const {error} = await db.rpc("izandla_admin_set_driver",{
+    p_driver_id:Number(id),
+    p_approved:false
+  });
 
   if (error) {
     showError(error);
