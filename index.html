@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#38bdf8">
 <meta name="description" content="Izandla One — Quality uplifts the world">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/izandla-handshake.svg" type="image/svg+xml">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Izandla One">
+
 <title>Izandla One 🤝🏿</title>
 <style>
 :root{--sky:#38bdf8;--blue:#0284c7;--deep:#075985;--pale:#e0f2fe;--ink:#0f172a;--muted:#64748b;--line:#dbeafe;--red:#991b1b}
@@ -947,5 +953,12 @@ document.addEventListener('DOMContentLoaded',async()=>{
      Drivers • Roofing • Construction • Skilled Professionals
    </small>
 </a>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(error => console.warn("Izandla app setup:", error));
+  });
+}
+</script>
 </body>
 </html>
