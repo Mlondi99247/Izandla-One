@@ -23,13 +23,24 @@ create policy izandla_driver_documents_read_own on public.izandla_driver_documen
 for select to authenticated using (
   user_id=auth.uid() or lower(coalesce(auth.jwt()->>'email',''))='izandla.one@gmail.com'
 );
+create or replace function public.izandla_validate_driver_document_owner()
+returns trigger language plpgsql security definer
+set search_path=pg_catalog,public,auth
+as $
+begin
+  if not exists(select 1 from public.izandla_drivers d where d.id=new.driver_id and d.user_id=new.user_id) then
+    raise exception 'Driver document does not belong to this signed-in applicant.';
+  end if;
+  return new;
+end $;
+drop trigger if exists izandla_validate_driver_document_owner on public.izandla_driver_documents;
+create trigger izandla_validate_driver_document_owner
+before insert on public.izandla_driver_documents
+for each row execute function public.izandla_validate_driver_document_owner();
+
 drop policy if exists izandla_driver_documents_insert_own on public.izandla_driver_documents;
 create policy izandla_driver_documents_insert_own on public.izandla_driver_documents
-for insert to authenticated with check (
-  user_id=auth.uid() and exists (
-    select 1 from public.izandla_drivers d where d.id=driver_id and d.user_id=auth.uid()
-  )
-);
+for insert to authenticated with check (user_id=auth.uid());
 drop policy if exists izandla_driver_documents_admin_update on public.izandla_driver_documents;
 create policy izandla_driver_documents_admin_update on public.izandla_driver_documents
 for update to authenticated using (
