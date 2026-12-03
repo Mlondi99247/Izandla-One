@@ -190,7 +190,7 @@ footer {text-align:center;padding:25px;color:var(--muted)}
 
   <div id="drivers" class="card">
     <h2>Driver Applications</h2>
-    <p class="small">Review drivers and activate approved accounts.</p>
+    <p class="small">Review identity and licence documents before activating applicants.</p><button onclick="activateNtlakanipho()">Activate Ntlakanipho Ngwane</button>
     <div id="driverList">Loading drivers...</div>
   </div>
 
@@ -399,6 +399,7 @@ function renderDrivers() {
         ${d.available ? "Online":"Offline"}
       </span>
 
+      <div id="driverdocs-${d.id}" class="notice">Loading secure documents…</div>
       <div class="actions">
         <button onclick="activateDriver('${d.id}')"
           ${d.activated && d.verified ? "disabled":""}>
@@ -409,13 +410,50 @@ function renderDrivers() {
           Deactivate
         </button>
       </div>
-      <p class="small">
-        Driver documents are not yet linked to this table.
-        Do not activate until required documents have been
-        checked through the correct secure upload workflow.
-      </p>
+      <p class="small">Required before standard activation: approved identity document and driver licence. Vehicle documents are reviewed when relevant to the vehicle/service type.</p>
     </article>
-  `).join("");
+  }).join("");
+  drivers.forEach(d=>renderDriverDocuments(d));
+}
+
+async function renderDriverDocuments(driver){
+  const box=$("driverdocs-"+driver.id);if(!box)return;
+  const {data,error}=await db.from("izandla_driver_documents").select("id,document_type,storage_path,original_name,review_status,created_at").eq("driver_id",driver.id).order("created_at",{ascending:true});
+  if(error){box.textContent="Document list unavailable: "+error.message;return;}
+  const docs=data||[];
+  if(!docs.length){box.textContent="No documents uploaded yet. Applicant must upload identity and driver licence.";return;}
+  box.innerHTML="<b>Submitted documents</b>";
+  docs.forEach(doc=>{
+    const row=document.createElement("div");row.style.cssText="padding:8px 0;border-top:1px solid #d8e8f3";
+    const name=document.createElement("b");name.textContent=doc.document_type.replace(/_/g," ")+" · "+doc.review_status;
+    const link=document.createElement("button");link.className="secondary";link.textContent="Open securely";link.onclick=()=>openDriverDocument(doc.id);
+    const approve=document.createElement("button");approve.textContent="Approve";approve.onclick=()=>reviewDriverDocument(doc.id,"approved");
+    const reject=document.createElement("button");reject.className="danger";reject.textContent="Reject";reject.onclick=()=>reviewDriverDocument(doc.id,"rejected");
+    row.append(name,document.createElement("br"),link,approve,reject);box.appendChild(row);
+  });
+}
+
+async function openDriverDocument(id){
+  const {data:doc,error}=await db.from("izandla_driver_documents").select("storage_path").eq("id",id).single();
+  if(error){showError(error);return;}
+  const {data,error:signError}=await db.storage.from("izandla-private-documents").createSignedUrl(doc.storage_path,300);
+  if(signError){showError(signError);return;}
+  window.open(data.signedUrl,"_blank","noopener");
+}
+
+async function reviewDriverDocument(id,status){
+  if(!confirm("Mark this document "+status+"?"))return;
+  const {error}=await db.from("izandla_driver_documents").update({review_status:status,reviewed_at:new Date().toISOString()}).eq("id",id);
+  if(error){showError(error);return;}
+  notify("Document marked "+status+".");await loadAll();
+}
+
+async function activateNtlakanipho(){
+  if(!confirm("Activate only the existing Ntlakanipho Ngwane account and send him an in-app welcome notification? This is the specifically authorised exception to the document rule."))return;
+  const {error}=await db.rpc("izandla_admin_activate_ntlakanipho_ngwane");
+  if(error){showError(error);return;}
+  notify("Ntlakanipho Ngwane has been activated. His next sign-in will open the Driver Dashboard and show his welcome notification.");
+  await loadAll();
 }
 
 async function activateDriver(id) {
