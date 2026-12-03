@@ -803,6 +803,12 @@ async async function loadJobs(initial=false){
 
    item.appendChild(heading);
    item.appendChild(details);
+   if(info.google_maps_url||info.openstreetmap_url){
+    const nav=document.createElement("p");
+    if(info.google_maps_url){const a=document.createElement("a");a.href=info.google_maps_url;a.target="_blank";a.rel="noopener";a.textContent="Navigate with Google Maps";nav.appendChild(a);}
+    if(info.openstreetmap_url){const a=document.createElement("a");a.href=info.openstreetmap_url;a.target="_blank";a.rel="noopener";a.textContent=" · OpenStreetMap";nav.appendChild(a);}
+    item.appendChild(nav);
+   }
 
    if(job.details){
     item.appendChild(extra);
