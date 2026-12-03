@@ -115,7 +115,7 @@ for select to authenticated using (status = 'active' or exists (
 drop policy if exists "money sponsor creates own campaigns" on public.izandla_money_campaigns;
 create policy "money sponsor creates own campaigns" on public.izandla_money_campaigns
 for insert to authenticated with check (
-  status in ('draft','pending_funding') and exists (
+  status = 'pending_funding' and budget_remaining = budget_total and exists (
     select 1 from public.izandla_money_sponsors s
     where s.id = sponsor_id and s.owner_user_id = auth.uid() and s.status = 'approved'
   )
@@ -133,7 +133,10 @@ for insert to authenticated with check (
   status = 'submitted' and confirmed_by is null and confirmed_at is null and exists (
     select 1 from public.izandla_money_sponsors s
     where s.id = sponsor_id and s.owner_user_id = auth.uid() and s.status = 'approved'
-  )
+  ) and (campaign_id is null or exists (
+    select 1 from public.izandla_money_campaigns c
+    where c.id = campaign_id and c.sponsor_id = sponsor_id
+  ))
 );
 
 drop policy if exists "money user reads own submissions" on public.izandla_money_submissions;
@@ -147,7 +150,7 @@ for insert to authenticated with check (
     where c.id = campaign_id and c.status = 'active'
       and (c.starts_at is null or c.starts_at <= now())
       and (c.ends_at is null or c.ends_at > now())
-  )
+  ) and reward_amount = (select c.reward_per_completion from public.izandla_money_campaigns c where c.id = campaign_id)
 );
 
 drop policy if exists "money user reads own ledger" on public.izandla_money_ledger;
@@ -221,11 +224,13 @@ create or replace function public.izandla_money_request_payout(p_amount numeric)
 returns uuid language plpgsql security definer
 set search_path = pg_catalog, public, auth
 as $$
-declare v_available numeric(12,2);
-declare v_id uuid;
+declare
+  v_available numeric(12,2);
+  v_id uuid;
 begin
   if auth.uid() is null then raise exception 'Sign in first.'; end if;
-  if p_amount is null or p_amount < 100 then raise exception 'Minimum payout is R100.'; end if;
+  if p_amount is null or p_amount < 100 or p_amount <> round(p_amount,2) then raise exception 'Minimum payout is R100 and amounts must use two decimal places.'; end if;
+  perform 1 from auth.users where id=auth.uid() for update;
   select coalesce(sum(case when entry_type='credit' and status='approved' then amount
                            when entry_type='debit' and status in ('approved','pending') then -amount
                            else 0 end),0)
@@ -249,14 +254,44 @@ grant select,insert on public.izandla_money_deposits to authenticated;
 grant select,insert on public.izandla_money_submissions to authenticated;
 grant select on public.izandla_money_ledger to authenticated;
 grant select on public.izandla_money_payouts to authenticated;
+grant update on public.izandla_money_sponsors, public.izandla_money_campaigns,
+  public.izandla_money_deposits, public.izandla_money_submissions,
+  public.izandla_money_ledger, public.izandla_money_payouts to authenticated;
+
+-- Reward amounts are always copied from the active campaign on the server;
+-- the browser cannot choose or inflate the amount credited.
+create or replace function public.izandla_money_set_submission_reward()
+returns trigger language plpgsql security definer
+set search_path = pg_catalog, public
+as $
+declare
+  v_reward numeric(10,2);
+begin
+  select reward_per_completion into v_reward
+    from public.izandla_money_campaigns
+   where id=new.campaign_id and status='active'
+     and (starts_at is null or starts_at <= now())
+     and (ends_at is null or ends_at > now());
+  if v_reward is null then raise exception 'Campaign is not active.'; end if;
+  new.reward_amount := v_reward;
+  new.status := 'pending_review';
+  new.reviewed_by := null;
+  new.reviewed_at := null;
+  return new;
+end $;
+drop trigger if exists izandla_money_submission_reward on public.izandla_money_submissions;
+create trigger izandla_money_submission_reward
+before insert on public.izandla_money_submissions
+for each row execute function public.izandla_money_set_submission_reward();
 
 
 create or replace function public.izandla_money_admin_activate_campaign(p_campaign_id uuid)
 returns void language plpgsql security definer
 set search_path = pg_catalog, public, auth
 as $$
-declare v_campaign public.izandla_money_campaigns%rowtype;
-declare v_confirmed numeric(12,2);
+declare
+  v_campaign public.izandla_money_campaigns%rowtype;
+  v_confirmed numeric(12,2);
 begin
   if lower(coalesce(auth.jwt()->>'email','')) <> 'izandla.one@gmail.com' then
     raise exception 'Administrator access required.';
@@ -266,7 +301,7 @@ begin
   if v_campaign.status not in ('pending_funding','paused') then raise exception 'Campaign is not awaiting activation.'; end if;
   select coalesce(sum(amount),0) into v_confirmed
     from public.izandla_money_deposits
-   where campaign_id=p_campaign_id and status='confirmed';
+   where campaign_id=p_campaign_id and sponsor_id=v_campaign.sponsor_id and status='confirmed';
   if v_confirmed < v_campaign.budget_total then
     raise exception 'Confirmed sponsor deposits must cover the full campaign budget before activation.';
   end if;
