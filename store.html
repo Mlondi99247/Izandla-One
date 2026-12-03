@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#38bdf8">
+<link rel="manifest" href="/store.webmanifest">
+<link rel="icon" href="/icons/izandla-handshake.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/izandla-handshake.svg">
 <meta name="theme-color" content="#168bd2">
 <title>Izandla One | Store Partner</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -118,6 +122,11 @@ $("logoutButton").addEventListener("click",logout);$("pendingLogout").addEventLi
 document.querySelectorAll("[data-filter]").forEach(b=>b.addEventListener("click",()=>{filter=b.dataset.filter;document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x===b));renderOrders()}));
 db.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT")showLogin()});
 (async()=>{try{await loadIdentity()}catch(e){message("loginMessage","Could not load store access: "+e.message)}})();
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js", {scope:"/"}).catch(error => console.warn("Izandla offline support:", error)));
+}
 </script>
 </body>
 </html>
