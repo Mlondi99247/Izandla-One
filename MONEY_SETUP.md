@@ -43,7 +43,7 @@ Paystack's South African bank recipient type is basa, currency is ZAR. Fully aut
 4. Izandla checks the actual bank receipt. A campaign only activates when confirmed deposits cover its full budget.
 5. A member completes a campaign and submits proof.
 6. An administrator reviews the proof. Approval credits the server-controlled wallet ledger.
-7. When approved earnings reach R100 and the member has a verified Paystack bank recipient, the database automatically queues the payout.
+7. When approved earnings reach R100 and the member has a saved Paystack bank recipient, the database automatically queues the payout.
 8. The Money page can dispatch a queued payout while open; the scheduled Vercel job also checks the queue daily. Paystack webhooks reconcile the final result.
 
 The R100 minimum applies to payout requests. Pending, rejected and cancelled activities do not create spendable earnings. A queued or processing payout is not a completed bank transfer.
