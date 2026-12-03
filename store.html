@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#168bd2">
+<title>Izandla One | Store Partner</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--blue:#087fca;--deep:#07558e;--pale:#eaf7ff;--ink:#17354a;--muted:#668096;--line:#d6e9f5}
+*{box-sizing:border-box}body{margin:0;background:#eef8ff;color:var(--ink);font-family:Arial,sans-serif}
+header{background:linear-gradient(120deg,#0879bd,#31b4ed);color:white;padding:22px 16px}
+header h1{margin:0;font-size:24px}header p{margin:6px 0 0}
+main{max-width:900px;margin:20px auto;padding:0 13px}.card{background:#fff;border:1px solid var(--line);border-radius:17px;padding:18px;margin-bottom:15px;box-shadow:0 5px 22px #174e7110}
+h2{margin:0 0 8px;color:var(--deep)}input{width:100%;padding:13px;border:1px solid #c9dce9;border-radius:10px;margin:7px 0 13px;font-size:16px}
+label{font-weight:700;font-size:14px}button{border:0;border-radius:10px;padding:13px 15px;background:var(--blue);color:white;font-weight:800;font-size:14px;cursor:pointer;margin:4px 4px 4px 0}
+button.secondary{background:#e4f4ff;color:var(--deep)}button:disabled{opacity:.5;cursor:wait}
+.hidden{display:none!important}.muted{color:var(--muted);font-size:13px}.notice{padding:12px;background:var(--pale);border-radius:10px;margin:10px 0;font-size:13px;line-height:1.5}
+.message{display:none;padding:12px;border-radius:10px;margin:10px 0;white-space:pre-wrap}.error{display:block;background:#fff0ed;color:#a52e20}.success{display:block;background:#e5f8ec;color:#176b37}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.stat{padding:14px;background:var(--pale);border-radius:12px}.stat strong{display:block;font-size:25px;color:var(--blue)}
+.tabs{display:flex;gap:7px;overflow:auto;margin:12px 0}.tabs button{white-space:nowrap}.tabs button.active{background:var(--deep)}
+.order{border:1px solid var(--line);border-radius:13px;padding:14px;margin:11px 0;background:#fff}.order h3{margin:0 0 8px;color:var(--deep)}.order p{white-space:pre-line;overflow-wrap:anywhere;margin:6px 0}.pill{display:inline-block;padding:5px 9px;border-radius:30px;background:#fff3d9;color:#795300;font-size:12px;font-weight:800}.actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+footer{text-align:center;padding:22px;color:var(--muted);font-size:13px}
+@media(max-width:540px){.stats{grid-template-columns:1fr 1fr}header h1{font-size:21px}}
+</style>
+</head>
+<body>
+<header><h1>🤝 IZANDLA ONE</h1><p>Store & Restaurant Partner Portal · Quality uplifts the world 🌎</p></header>
+<main>
+<section id="loginCard" class="card">
+<h2>Partner Login</h2><p class="muted">Sign in using the account linked to your approved Izandla store.</p>
+<div id="loginMessage" class="message"></div>
+<form id="loginForm"><label>Email address</label><input id="email" type="email" autocomplete="username" required placeholder="Partner email"><label>Password</label><input id="password" type="password" autocomplete="current-password" required placeholder="Password"><button id="loginButton" type="submit">SIGN IN TO STORE</button></form>
+</section>
+<section id="pendingCard" class="card hidden"><h2>Store access not ready</h2><div class="notice">Your account is not linked to an approved store yet. Administration must approve your partner application and assign your store account before orders can appear here.</div><p id="pendingReason" class="muted"></p><button class="secondary" id="pendingLogout">LOG OUT</button></section>
+<section id="dashboard" class="hidden">
+<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><h2 id="storeName">Store Dashboard</h2><p id="storeEmail" class="muted"></p></div><div><button class="secondary" id="refreshButton">↻ REFRESH</button><button class="secondary" id="logoutButton">LOG OUT</button></div></div>
+<div class="notice">New orders appear here when the customer request is assigned to this store. Confirm the order, prepare it, then mark it ready so an online driver can collect it.</div>
+<div class="stats"><div class="stat"><strong id="newCount">0</strong><span>New</span></div><div class="stat"><strong id="prepCount">0</strong><span>Preparing</span></div><div class="stat"><strong id="readyCount">0</strong><span>Ready</span></div></div>
+<p id="liveStatus" class="muted">Connecting to live order updates…</p>
+<button id="soundButton" class="secondary">ENABLE ORDER ALERT SOUND</button><span id="soundStatus" class="muted">Sound is off until enabled.</span>
+</div>
+<div class="card"><div class="tabs"><button class="active" data-filter="active">ACTIVE ORDERS</button><button data-filter="all">ALL RECENT</button><button data-filter="ready">READY FOR DRIVER</button></div><div id="ordersList">Loading orders…</div></div>
+</section>
+</main>
+<footer>IZANDLA ONE · Secure store partner portal</footer>
+<script>
+"use strict";
+const SUPABASE_URL="https://ejsdxxapryebecgmkekf.supabase.co";
+const SUPABASE_KEY="sb_publishable_hvKxq3KkZNrmKMSNXlyYWg_hmFm5AYd";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const $=id=>document.getElementById(id);
+let user=null,storeId=null,storeName="Your Store",orders=[],filter="active",pollTimer=null,channel=null,audio=null,soundOn=false,known=new Set(),firstLoad=true,busy=false;
+function message(id,text,type="error"){const el=$(id);el.textContent=text;el.className="message "+type}
+function showLogin(){stopLive();$("dashboard").classList.add("hidden");$("pendingCard").classList.add("hidden");$("loginCard").classList.remove("hidden")}
+async function loadIdentity(){
+ const {data:{user:authUser},error}=await db.auth.getUser();if(error)throw error;if(!authUser) return showLogin();user=authUser;
+ const {data:profile,error:pe}=await db.from("izandla_profiles").select("role,store_id").eq("user_id",user.id).maybeSingle();
+ if(pe)throw pe;
+ if(!profile||profile.role!=="store"||!profile.store_id){$("loginCard").classList.add("hidden");$("dashboard").classList.add("hidden");$("pendingCard").classList.remove("hidden");$("pendingReason").textContent=pe?.message||"No approved store assignment was found for this login.";return}
+ storeId=profile.store_id;
+ const {data:store,error:se}=await db.from("izandla_stores").select("id,name").eq("id",storeId).maybeSingle();
+ if(se)throw se;storeName=store?.name||"Store Partner";
+ $("storeName").textContent=storeName;$("storeEmail").textContent=user.email||"";
+ $("loginCard").classList.add("hidden");$("pendingCard").classList.add("hidden");$("dashboard").classList.remove("hidden");
+ await loadOrders(true);startLive();
+}
+function normalizeDetails(value){if(value&&typeof value==="object")return value;try{return JSON.parse(value||"{}")}catch{return {customer_notes:String(value||"")}}}
+function orderState(order){const d=normalizeDetails(order.details);return d.store_order_state||order.status||"new"}
+function renderOrders(){
+ const list=$("ordersList");let rows=orders;
+ if(filter==="active")rows=orders.filter(o=>!["completed","cancelled","rejected"].includes(String(orderState(o)).toLowerCase()));
+ if(filter==="ready")rows=orders.filter(o=>["available","ready"].includes(String(orderState(o)).toLowerCase())||normalizeDetails(o.details).store_order_state==="ready");
+ $("newCount").textContent=orders.filter(o=>["new","pending"].includes(String(o.status).toLowerCase())).length;
+ $("prepCount").textContent=orders.filter(o=>String(orderState(o)).toLowerCase()==="preparing").length;
+ $("readyCount").textContent=orders.filter(o=>["available","ready"].includes(String(o.status).toLowerCase())||normalizeDetails(o.details).store_order_state==="ready").length;
+ if(!rows.length){list.textContent="No orders in this view yet.";return}
+ list.innerHTML="";
+ rows.forEach(o=>{
+  const d=normalizeDetails(o.details),el=document.createElement("article");el.className="order";
+  const h=document.createElement("h3");h.textContent=(o.service||"Food order")+" · #"+o.id;el.appendChild(h);
+  const status=document.createElement("span");status.className="pill";status.textContent=String(orderState(o)).toUpperCase();el.appendChild(status);
+  const p=document.createElement("p");const items=Array.isArray(d.items)?d.items.map(x=>(x.name||"Item")+" × "+(x.quantity||1)).join(", "):String(d.items_text||d.order_summary||"");
+  p.textContent="Customer: "+(o.customer_name||"Customer")+"\nPhone: "+(o.phone||"Not supplied")+"\nItems: "+(items||"See order details")+"\nDelivery: "+(d.delivery_address||d.dropoff_address||d.address||"Collection / address to confirm")+"\nNotes: "+(d.customer_notes||"None")+(d.estimated_fare!=null?"\nDelivery fee estimate: R"+Number(d.estimated_fare).toFixed(2):"");
+  el.appendChild(p);
+  const actions=document.createElement("div");actions.className="actions";
+  const state=String(orderState(o)).toLowerCase();
+  if(["new","pending"].includes(state))actions.appendChild(actionButton("ACCEPT & PREPARE",()=>updateOrder(o.id,"preparing")));
+  if(state==="preparing")actions.appendChild(actionButton("MARK READY FOR DRIVER",()=>updateOrder(o.id,"ready")));
+  if(["available","ready"].includes(state)||d.store_order_state==="ready"){const tag=document.createElement("span");tag.className="muted";tag.textContent="Driver dispatch is now available, subject to driver availability.";actions.appendChild(tag)}
+  if(!["completed","cancelled"].includes(state))actions.appendChild(actionButton("CANCEL ORDER",()=>updateOrder(o.id,"cancelled"),true));
+  el.appendChild(actions);list.appendChild(el);
+ });
+}
+function actionButton(label,fn,secondary=false){const b=document.createElement("button");b.textContent=label;if(secondary)b.className="secondary";b.addEventListener("click",fn);return b}
+async function updateOrder(id,status){
+ if(busy)return;if(!confirm(status==="ready"?"Mark this order ready for driver collection?":"Update this order to "+status+"?"))return;
+ busy=true;
+ try{const {error}=await db.rpc("izandla_store_update_order",{p_request_id:id,p_status:status});if(error)throw error;await loadOrders();$("liveStatus").textContent="Order updated successfully."}
+ catch(e){alert("Order update failed: "+e.message)}
+ finally{busy=false}
+}
+async function loadOrders(initial=false){
+ if(!storeId)return;
+ const {data,error}=await db.rpc("izandla_store_orders");if(error){$("ordersList").textContent="Could not load store orders: "+error.message;return}
+ orders=data||[];
+ const ids=new Set(orders.map(o=>o.id));
+ if(!initial&&!firstLoad){const incoming=orders.filter(o=>!known.has(o.id));if(incoming.length&&soundOn)playAlert();if(incoming.length)$("liveStatus").textContent=incoming.length+" new order(s) received."}
+ known=ids;firstLoad=false;renderOrders();
+}
+function playAlert(){if(!audio||!soundOn)return;const t=audio.currentTime;[0,0.32,0.64].forEach((n,i)=>{const o=audio.createOscillator(),g=audio.createGain();o.type="sine";o.frequency.value=[659,784,988][i];g.gain.setValueAtTime(.0001,t+n);g.gain.exponentialRampToValueAtTime(.17,t+n+.04);g.gain.exponentialRampToValueAtTime(.0001,t+n+.22);o.connect(g);g.connect(audio.destination);o.start(t+n);o.stop(t+n+.24)})}
+async function enableSound(){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)throw new Error("Audio is not supported.");if(!audio)audio=new C();if(audio.state==="suspended")await audio.resume();soundOn=true;$("soundStatus").textContent="Order melody enabled.";playAlert();$("soundButton").textContent="DISABLE ORDER ALERT SOUND"}catch(e){$("soundStatus").textContent=e.message}}
+function startLive(){stopLive();channel=db.channel("store-orders-"+storeId).on("postgres_changes",{event:"*",schema:"public",table:"izandla_requests",filter:"store_id=eq."+storeId},()=>loadOrders()).subscribe(s=>{$("liveStatus").textContent=s==="SUBSCRIBED"?"Live order updates connected.":"Live updates reconnecting; automatic refresh remains active."});pollTimer=setInterval(()=>loadOrders(),15000)}
+function stopLive(){if(pollTimer)clearInterval(pollTimer);pollTimer=null;if(channel){db.removeChannel(channel);channel=null}}
+$("loginForm").addEventListener("submit",async e=>{e.preventDefault();if(busy)return;busy=true;$("loginButton").disabled=true;message("loginMessage","Signing in…","success");try{const {error}=await db.auth.signInWithPassword({email:$("email").value.trim().toLowerCase(),password:$("password").value});if(error)throw error;await loadIdentity()}catch(e){message("loginMessage",e.message)}finally{busy=false;$("loginButton").disabled=false}});
+async function logout(){stopLive();await db.auth.signOut();user=null;storeId=null;showLogin()}
+$("logoutButton").addEventListener("click",logout);$("pendingLogout").addEventListener("click",logout);$("refreshButton").addEventListener("click",()=>loadOrders());$("soundButton").addEventListener("click",()=>{if(soundOn){soundOn=false;$("soundStatus").textContent="Sound is off.";$("soundButton").textContent="ENABLE ORDER ALERT SOUND"}else enableSound()});
+document.querySelectorAll("[data-filter]").forEach(b=>b.addEventListener("click",()=>{filter=b.dataset.filter;document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x===b));renderOrders()}));
+db.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT")showLogin()});
+(async()=>{try{await loadIdentity()}catch(e){message("loginMessage","Could not load store access: "+e.message)}})();
+</script>
+</body>
+</html>
