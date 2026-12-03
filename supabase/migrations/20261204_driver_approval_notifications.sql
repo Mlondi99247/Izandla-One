@@ -144,7 +144,7 @@ grant execute on function public.izandla_admin_set_driver(bigint,boolean) to aut
 
 -- One-time, tightly scoped exception requested by the account owner.
 -- Only this exact authenticated account is activated without uploaded documents.
-create or replace function public.izandla_admin_activate_ntlakanipho_ngwane()
+create or replace function public.izandla_admin_activate_ntlakanipho_ngwane(p_email text)
 returns boolean
 language plpgsql
 security definer
@@ -156,10 +156,11 @@ begin
     raise exception 'Administrator access required.';
   end if;
 
+  if nullif(trim(p_email),'') is null then raise exception 'Enter the existing Ntlakanipho Ngwane account email.'; end if;
   select id,coalesce(raw_user_meta_data->>'phone','')
     into v_user_id,v_phone
   from auth.users
-  where lower(email)='ngwanenhlakanipho79@gmail.com'
+  where lower(email)=lower(trim(p_email))
   limit 1;
 
   if v_user_id is null then
@@ -198,5 +199,5 @@ begin
 
   return true;
 end $$;
-revoke all on function public.izandla_admin_activate_ntlakanipho_ngwane() from public,anon;
-grant execute on function public.izandla_admin_activate_ntlakanipho_ngwane() to authenticated;
+revoke all on function public.izandla_admin_activate_ntlakanipho_ngwane(text) from public,anon;
+grant execute on function public.izandla_admin_activate_ntlakanipho_ngwane(text) to authenticated;
