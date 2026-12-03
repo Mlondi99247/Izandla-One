@@ -316,6 +316,7 @@ footer {
     <button class="full" onclick="copyReferral()">Copy referral code</button>
     <button class="full secondary" onclick="shareReferral()">Invite a friend</button>
 
+    <div id="referralEarningsList" class="notice">Loading referral earnings...</div>
     <div class="notice">
       R10 referral rewards are recorded only after the invited customer completes their first successful ride or order. Rewards must pass server-side verification; this screen does not itself send cash. Minimum cash redemption: R100.
     </div>
@@ -585,6 +586,22 @@ async async function loadDashboard(user) {
 }
 
 // ==========================================
+async function loadReferralEarnings() {
+  const box = document.getElementById("referralEarningsList");
+  if (!box) return;
+  const {data,error} = await db.from("izandla_referral_earnings")
+    .select("amount,status,created_at,qualifying_request_id")
+    .order("created_at",{ascending:false}).limit(100);
+  if (error) {
+    box.textContent = "Referral rewards will appear after the database migration is applied and the first eligible referral is verified.";
+    return;
+  }
+  const rows = data || [];
+  const earned = rows.filter(x => ["approved","paid"].includes(String(x.status).toLowerCase()))
+    .reduce((n,x)=>n+Number(x.amount||0),0);
+  box.innerHTML = "<strong>Approved / paid referral rewards: R"+earned.toFixed(2)+"</strong><div class='small'>"+rows.length+" reward record(s). Pending rewards are not withdrawable.</div>";
+}
+
 // LOAD EXISTING CUSTOMER TRANSACTIONS
 // ==========================================
 
