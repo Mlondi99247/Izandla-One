@@ -414,6 +414,8 @@ const SUPABASE_PUBLISHABLE_KEY='sb_publishable_hvKxq3KkZNrmKMSNXlyYWg_hmFm5AYd';
 const WHATSAPP_NUMBER='27795100296';
 
 let db=null,user=null,role='customer',selectedService=null,selectedAddons={},foodCategory='all',activeFoodStore=null,foodCart=[],pendingRequest=null;
+const referralCodeFromLink=new URLSearchParams(location.search).get('ref');
+if(referralCodeFromLink && /^[A-Z0-9]{6,20}$/i.test(referralCodeFromLink)){try{sessionStorage.setItem('iz_referral_code',referralCodeFromLink.toUpperCase())}catch(e){}}
 const $=id=>document.getElementById(id);
 
 function initDB(){
@@ -614,7 +616,11 @@ async function confirmRequestCheckout(){
  }catch(err){toast('Request not saved: '+err.message)}
 }
 async function insertRequest(payload){
- let {error}=await initDB().from('izandla_requests').insert(payload);
+ const session=await initDB().auth.getSession();
+ const referralCode=(()=>{try{return sessionStorage.getItem('iz_referral_code')}catch(e){return null}})();
+ const details={...(payload.details||{}),...(referralCode?{referral_code:referralCode}:{}),...(user?.id?{customer_user_id:user.id}:{})};
+ const row={...payload,details,customer_user_id:user?.id||session.data?.session?.user?.id||null,verified:true};
+ let {error}=await initDB().from('izandla_requests').insert(row);
  if(error)throw error;
 }
 
@@ -651,7 +657,7 @@ function openFoodStore(id){
  if(activeFoodStore&&activeFoodStore.id!==id&&foodCart.length){if(!confirm('Your basket belongs to another store. Clear it and switch stores?'))return;foodCart=[];updateFoodCart()}
  activeFoodStore=nextStore;$('foodMenuTitle').textContent=activeFoodStore.name;
  let items=foodItems.filter(p=>p.storeId===id);
- $('foodProducts').innerHTML=items.map(p=>`<article class="food-product"><div class="emoji">${esc(p.emoji)}</div><h3>${esc(p.name)}</h3><p class="small muted">${esc(p.description)}</p><strong>R${Number(p.price).toFixed(2)}</strong><p><span class="pill">DEMO ITEM</span></p><button class="btn primary smallbtn" onclick="addFoodItem('${esc(p.id)}')">Add to basket</button></article>`).join('')||'<p>No menu items listed.</p>';
+ $('foodProducts').innerHTML=items.map(p=>`<article class="food-product"><div class="emoji">${esc(p.emoji)}</div><h3>${esc(p.name)}</h3><p class="small muted">${esc(p.description)}</p><strong>R${Number(p.price).toFixed(2)}</strong><p><span class="pill">PREVIEW ITEM · SAMPLE PRICE</span></p><button class="btn primary smallbtn" onclick="addFoodItem('${esc(p.id)}')">Add to basket</button></article>`).join('')||'<p>No menu items listed.</p>';
  $('foodMenuPanel').classList.remove('hide');
 }
 function closeFoodMenu(){$('foodMenuPanel').classList.add('hide')}
@@ -679,7 +685,7 @@ async function confirmFoodCheckout(){
  if(!km||km<=0)return toast('Enter the delivery distance in kilometres.');
  let deliveryFee=20+km*5,total=subtotal+deliveryFee,commission=activeFoodStore?.type==='liquor'?2:0,payment=$('foodPayment').value;
  let items=foodCart.map(x=>({name:x.name,quantity:x.qty,unit_price:x.price,line_total:x.price*x.qty}));
- let details={source:'food_marketplace',store_name:activeFoodStore?.name||'Partner store',items,subtotal,delivery_distance_km:km,delivery_fee:deliveryFee,total,store_commission_percent:commission,izandla_deduction_amount:5,izandla_deduction_trigger:'only_after_successful_completion',payment_method:payment,payment_status:'pending',delivery_address:address};
+ let details={source:'food_marketplace',store_id:activeFoodStore?.id||null,store_type:activeFoodStore?.type||null,store_name:activeFoodStore?.name||'Partner store',items,subtotal,delivery_distance_km:km,delivery_fee:deliveryFee,total,store_commission_percent:commission,izandla_deduction_amount:5,izandla_deduction_trigger:'only_after_successful_completion',payment_method:payment,payment_status:'pending',delivery_address:address,fulfilment_status:'awaiting_store_confirmation'};
  try{
   await insertRequest({service:'Food delivery',customer_name:name,phone,details,status:'new',verified:false,available_to_drivers:true});
   contactWhatsApp(`IZANDLA FOOD ORDER\nStore: ${details.store_name}\nCustomer: ${name}\nPhone: ${phone}\nDelivery: ${address}\nItems: ${items.map(i=>i.name+' x'+i.quantity).join(', ')}\nSubtotal: R${subtotal.toFixed(2)}\nDelivery fee: R${deliveryFee.toFixed(2)} (${km} km)\nTotal: R${total.toFixed(2)}\nStore commission: ${commission}%\nPayment preference: ${payment}\nIzandla R5 deduction only after successful completion`);
