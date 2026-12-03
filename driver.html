@@ -233,6 +233,7 @@ let currentUser = null;
 let currentDriverId = null;
 let currentDriverAvailable = false;
 let pollingTimer = null;
+let jobsChannel = null;
 let audioContext = null;
 let soundEnabled = false;
 let knownJobIds = new Set();
@@ -607,13 +608,13 @@ function playAlarm(){
 
  const start = audioContext.currentTime;
 
- [0,0.45,0.9].forEach(offset=>{
+ [0,0.38,0.76].forEach((offset,index)=>{
 
   const oscillator = audioContext.createOscillator();
   const gain = audioContext.createGain();
 
   oscillator.type = "sine";
-  oscillator.frequency.value = 880;
+  oscillator.frequency.value = [784,988,1175][index];
 
   gain.gain.setValueAtTime(0.0001,start + offset);
   gain.gain.exponentialRampToValueAtTime(
@@ -688,6 +689,7 @@ async function loadJobs(initial=false){
  if(!currentUser) return;
 
  const box = $("jobsList");
+ if(!currentDriverAvailable){box.textContent="You are offline. Switch online to view and accept available jobs.";await loadMyAcceptedJobs();return;}
  box.textContent = "Checking available requests...";
 
  try{
@@ -864,6 +866,10 @@ function startPolling(){
 
  stopPolling();
 
+ jobsChannel = db.channel("driver-job-feed-" + currentUser.id)
+  .on("postgres_changes",{event:"*",schema:"public",table:"izandla_requests",filter:"available_to_drivers=eq.true"},()=>loadJobs())
+  .subscribe();
+
  pollingTimer = setInterval(()=>{
   if(currentUser){
    loadJobs();
@@ -873,6 +879,8 @@ function startPolling(){
 }
 
 function stopPolling(){
+
+ if(jobsChannel){db.removeChannel(jobsChannel);jobsChannel=null;}
 
  if(pollingTimer){
   clearInterval(pollingTimer);
