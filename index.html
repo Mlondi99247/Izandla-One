@@ -162,7 +162,7 @@ footer a{color:#bae6fd}
 
 <div class="section">
 <div class="heading"><div><h2>Explore Izandla One</h2><p>Choose your service to get started.</p></div></div>
-<div class="main-menu" style="margin-top:0"><a class="menu-button" href="/customer.html" style="text-decoration:none"><span class="emoji">💸</span><strong>Earn & Invite</strong><span>Get R10 after a friend’s first successful ride or order</span></a>
+<div class="main-menu" style="margin-top:0"><a class="menu-button" href="/customer.html" style="text-decoration:none"><span class="emoji">💸</span><strong>Earn & Activities</strong><span>Cashback · R10 invites · driver earnings</span></a>
 </div>
 <div class="main-menu">
 <button class="menu-button featured" onclick="openRequest('Ride request')"><span class="emoji">🚗</span><strong>Rides</strong><span>Request a safe, reliable trip</span></button>
@@ -583,7 +583,7 @@ function renderConstruction(){
 
 /* Ride and service requests */
 function openRequest(s){
- requestRouteKm=null;requestRoutePoints=null;$('reqKm').value='';$('requestRouteStatus').textContent='Choose pickup and destination, then calculate your driving route.';$('requestRouteLinks').innerHTML='';
+ requestRouteKm=null;requestRoutePoints=null;$('reqKm').value='';$('requestRouteStatus').textContent='Choose pickup and destination, then calculate your driving route.';$('requestRouteLinks').innerHTML='';if(requestRouteMap&&requestRouteLayer){requestRouteMap.removeLayer(requestRouteLayer);requestRouteLayer=null;}
  $('requestTitle').textContent=s;$('reqService').value=s;
  $('requestForm').classList.remove('hide');$('requestCheckout').classList.add('hide');
  $('reqDropoff').required=isDriverRequest(s);
@@ -769,7 +769,7 @@ function openFoodCheckout(){
  let total=foodCart.reduce((n,x)=>n+x.price*x.qty,0),commission=activeFoodStore?.type==='liquor'?2:0;
  $('foodCheckoutLines').innerHTML=foodCart.map(x=>`<div class="checkout-line"><span>${esc(x.name)} × ${x.qty}</span><strong>R${(x.price*x.qty).toFixed(2)}</strong></div>`).join('')+
  `<div class="checkout-line total-line"><span>Order subtotal</span><strong>R${total.toFixed(2)}</strong></div><div class="checkout-line"><span>Delivery fee</span><strong>R20 + R5/km</strong></div><p class="small muted">Partner commission: ${commission}%. Izandla R5 deduction only after successful completion.</p>`;
- foodRouteKm=null;foodRoutePoints=null;$('foodDeliveryKm').value='';$('foodRouteStatus').textContent='Choose your delivery address and calculate the route from the selected store.';$('foodRouteLinks').innerHTML='';$('foodCheckout').classList.remove('hide');$('foodCheckout').scrollIntoView({behavior:'smooth',block:'start'});
+ foodRouteKm=null;foodRoutePoints=null;$('foodDeliveryKm').value='';$('foodRouteStatus').textContent='Choose your delivery address and calculate the route from the selected store.';$('foodRouteLinks').innerHTML='';if(foodRouteMap&&foodRouteLayer){foodRouteMap.removeLayer(foodRouteLayer);foodRouteLayer=null;}$('foodCheckout').classList.remove('hide');$('foodCheckout').scrollIntoView({behavior:'smooth',block:'start'});
 }
 async function confirmFoodCheckout(){
  if(!foodCart.length)return;
