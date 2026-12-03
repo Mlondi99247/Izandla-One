@@ -169,6 +169,13 @@ a{color:#0879bd}
    Your driver account is approved and activated.
   </div>
 
+  <h3>Driver availability</h3>
+  <p id="availabilityStatus" class="small">Loading availability...</p>
+  <button id="availabilityButton" type="button">GO ONLINE</button>
+
+  <h3>My accepted jobs</h3>
+  <div id="myJobsList">No accepted jobs yet.</div>
+
   <h3>Job notifications</h3>
   <p id="soundStatus" class="small">
    Enable sound to receive audible new-job alerts.
@@ -223,6 +230,8 @@ const db = window.supabase.createClient(
 const $ = id => document.getElementById(id);
 
 let currentUser = null;
+let currentDriverId = null;
+let currentDriverAvailable = false;
 let pollingTimer = null;
 let audioContext = null;
 let soundEnabled = false;
@@ -351,7 +360,7 @@ async function showDriverStatus(user){
 
  const {data:driver,error} = await db
   .from("izandla_drivers")
-  .select("full_name,verified,activated")
+  .select("id,full_name,verified,activated,available")
   .eq("user_id",user.id)
   .maybeSingle();
 
@@ -364,6 +373,10 @@ async function showDriverStatus(user){
  }
 
  hideSections();
+
+ currentDriverId=driver.id;
+ currentDriverAvailable=driver.available===true;
+ updateAvailabilityUI();
 
  if(driver.verified === true && driver.activated === true){
 
@@ -681,7 +694,7 @@ if("Notification" in window &&
 
 /* LOAD AVAILABLE JOBS */
 
-async function loadJobs(initial=false){
+async async function loadJobs(initial=false){
 
  if(!currentUser) return;
 
@@ -692,7 +705,7 @@ async function loadJobs(initial=false){
 
   const {data:jobs,error} = await db
    .from("izandla_requests")
-   .select("id,created_at,service,customer_name,phone,details,status")
+   .select("id,created_at,service,customer_name,phone,details,status,driver_id")
    .eq("available_to_drivers",true)
    .eq("verified",true)
    .limit(30);
@@ -719,9 +732,7 @@ async function loadJobs(initial=false){
   firstJobLoad = false;
 
   if(!jobs || jobs.length === 0){
-   box.textContent =
-    "No available rides or deliveries right now. New requests will be checked automatically.";
-   return;
+   box.textContent = currentDriverAvailable ? "No available rides or deliveries right now. New requests will be checked automatically." : "You are offline. Go online when you are ready to receive requests.";
   }
 
   box.innerHTML = "";
@@ -758,6 +769,7 @@ async function loadJobs(initial=false){
 
    const claim = document.createElement("button");
    claim.textContent = "ACCEPT REQUEST";
+   claim.disabled = !currentDriverAvailable;
 
    claim.addEventListener("click",async()=>{
 
@@ -796,10 +808,12 @@ async function loadJobs(initial=false){
     item.appendChild(extra);
    }
 
-   item.appendChild(claim);
+   if(!job.driver_id){item.appendChild(claim);}
+   else {const tag=document.createElement("p");tag.textContent="Assigned to you · "+(job.status||"accepted");item.appendChild(tag);}
    box.appendChild(item);
 
   });
+  await loadMyAcceptedJobs();
 
  }catch(error){
 
@@ -809,6 +823,45 @@ async function loadJobs(initial=false){
  }
 
 }
+
+
+function updateAvailabilityUI(){
+ const button=$("availabilityButton"),status=$("availabilityStatus");
+ if(!button||!status)return;
+ button.textContent=currentDriverAvailable?"GO OFFLINE":"GO ONLINE";
+ status.textContent=currentDriverAvailable?"You are online and can receive ride and delivery requests.":"You are offline. Switch online to receive jobs.";
+}
+async function toggleDriverAvailability(){
+ const button=$("availabilityButton");
+ button.disabled=true;
+ try{
+  const next=!currentDriverAvailable;
+  const {error}=await db.rpc("izandla_set_driver_availability",{p_available:next});
+  if(error)throw error;
+  currentDriverAvailable=next;updateAvailabilityUI();
+  await loadJobs(true);
+ }catch(e){alert("Could not update availability: "+e.message)}
+ finally{button.disabled=false}
+}
+async function loadMyAcceptedJobs(){
+ const box=$("myJobsList");if(!box||!currentDriverId)return;
+ const {data,error}=await db.from("izandla_requests")
+  .select("id,service,status,details,created_at")
+  .eq("driver_id",currentDriverId)
+  .in("status",["accepted","in_progress","picked_up"])
+  .order("created_at",{ascending:false}).limit(30);
+ if(error){box.textContent="Could not load accepted jobs: "+error.message;return;}
+ if(!data?.length){box.textContent="No accepted jobs yet.";return;}
+ box.innerHTML=data.map(job=>{
+  const info=job.details&&typeof job.details==="object"?job.details:{};
+  const g=info.google_maps_url||"";
+  const o=info.openstreetmap_url||"";
+  return '<article class="job"><h3>'+String(job.service||"Job").replace(/[&<>"]/g,"")+'</h3><p>Request #'+job.id+' · '+String(job.status||"accepted")+'</p><p>'+(info.pickup_address||info.store_name||"Pickup")+' → '+(info.dropoff_address||info.delivery_address||"Destination")+'</p>'+
+   (g?'<a target="_blank" rel="noopener" href="'+g+'">Navigate with Google Maps ↗</a> ':"")+
+   (o?'<a target="_blank" rel="noopener" href="'+o+'">OpenStreetMap ↗</a>':"")+'</article>';
+ }).join("");
+}
+$("availabilityButton").addEventListener("click",toggleDriverAvailability);
 
 /* AUTOMATIC JOB CHECKING */
 
