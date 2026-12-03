@@ -135,7 +135,7 @@ for insert to authenticated with check (
     where s.id = sponsor_id and s.owner_user_id = auth.uid() and s.status = 'approved'
   ) and (campaign_id is null or exists (
     select 1 from public.izandla_money_campaigns c
-    where c.id = campaign_id and c.sponsor_id = sponsor_id
+    where c.id = campaign_id and c.sponsor_id = public.izandla_money_deposits.sponsor_id
   ))
 );
 
