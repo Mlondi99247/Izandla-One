@@ -116,19 +116,19 @@ end $$;
 create or replace function public.izandla_admin_review_request(
   p_request_id bigint,
   p_approve boolean,
-  p_store_id bigint default null
+  p_store_id text default null
 )
 returns bigint
 language plpgsql
 security definer
 set search_path=pg_catalog,public,auth
 as $$
-declare v_id bigint; v_service text; v_store_id bigint;
+declare v_id bigint; v_service text; v_store_id text; v_store_type text;
 begin
   if auth.uid() is null or lower(coalesce(auth.jwt()->>'email','')) <> 'izandla.one@gmail.com' then
     raise exception 'Administrator access required.';
   end if;
-  select service,store_id into v_service,v_store_id
+  select service,store_id::text into v_service,v_store_id
   from public.izandla_requests where id=p_request_id;
   if not found then raise exception 'Request not found.'; end if;
   if not coalesce(p_approve,false) then
@@ -140,9 +140,12 @@ begin
   if lower(coalesce(v_service,'')) like '%food%' or lower(coalesce(v_service,'')) like '%meal%' then
     v_store_id:=coalesce(p_store_id,v_store_id);
     if v_store_id is null then raise exception 'Assign an approved store before approving this food order.'; end if;
-    update public.izandla_requests
-       set store_id=v_store_id,verified=true,available_to_drivers=false,status='new'
-     where id=p_request_id returning id into v_id;
+    select format_type(a.atttypid,a.atttypmod) into v_store_type
+      from pg_attribute a
+     where a.attrelid='public.izandla_requests'::regclass
+       and a.attname='store_id' and not a.attisdropped;
+    execute format('update public.izandla_requests set store_id=$1::%s,verified=true,available_to_drivers=false,status=''new'' where id=$2 returning id',v_store_type)
+      into v_id using v_store_id,p_request_id;
   else
     update public.izandla_requests
        set verified=true,
@@ -158,5 +161,5 @@ begin
   end if;
   return v_id;
 end $$;
-revoke all on function public.izandla_admin_review_request(bigint,boolean,bigint) from public,anon;
+revoke all on function public.izandla_admin_review_request(bigint,boolean,text) from public,anon;
 grant execute on function public.izandla_admin_review_request(bigint,boolean,bigint) to authenticated;
