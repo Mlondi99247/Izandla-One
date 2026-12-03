@@ -360,8 +360,8 @@ async function showDriverStatus(user,fromApprovalWatch=false){
  if(driver.verified===true&&driver.activated===true){
   $("dashboardSection").classList.remove("hidden");
   $("driverWelcome").textContent="Welcome, "+(driver.full_name||"Driver")+".";
-  await loadDriverNotifications();
-  if(wasPending||fromApprovalWatch){
+  const hasUnreadNotifications=await loadDriverNotifications();
+  if((wasPending||fromApprovalWatch)&&!hasUnreadNotifications){
    showDriverNotice("🎉 Verification successful! Your driver account is activated. Welcome to Izandla One — your dashboard is ready.","success");
    if("Notification" in window&&Notification.permission==="granted"){
     new Notification("Izandla One — Account approved",{body:"Your driver dashboard is now available."});
@@ -385,13 +385,15 @@ async function loadDriverNotifications(){
  const {data,error}=await db.from("izandla_notifications")
   .select("id,title,body,read_at,created_at")
   .eq("user_id",currentUser.id).order("created_at",{ascending:false}).limit(8);
- if(error)return;
+ if(error)return false;
  const unread=(data||[]).filter(n=>!n.read_at);
  if(unread.length){
   showDriverNotice(unread.map(n=>n.title+" — "+n.body).join("\n\n"),"success");
   await db.from("izandla_notifications").update({read_at:new Date().toISOString()})
    .in("id",unread.map(n=>n.id));
+  return true;
  }
+ return false;
 }
 
 function startApprovalWatch(){
