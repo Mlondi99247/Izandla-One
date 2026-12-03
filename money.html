@@ -64,7 +64,49 @@ async function loadWallet(){
  $("available").textContent=money(available);$("pending").textContent=money(pending);$("paid").textContent=money(paid);
  $("ledgerList").innerHTML=rows.length?rows.map(r=>'<div class="item"><div class="row"><b>'+safe(r.description)+'</b><span class="pill">'+safe(r.status)+'</span></div><div class="small">'+safe(new Date(r.created_at).toLocaleString())+' · '+safe(r.entry_type)+'</div><b>'+money(r.amount)+'</b></div>').join(""):"No earnings yet. Approved campaign rewards will appear here.";
  const payouts=payoutRes.data||[];$("payoutList").innerHTML=payouts.length?"<h3 style='margin-top:18px'>Payout history</h3>"+payouts.map(p=>'<div class="item">'+money(p.amount)+' · '+safe(p.status)+'<div class="small">'+safe(new Date(p.created_at).toLocaleString())+'</div></div>').join(""):"";
+ if(payouts.some(p=>p.status==="queued"))dispatchQueuedPayouts(payouts.filter(p=>p.status==="queued"));
 }
+let payoutDispatching=false;
+async function dispatchQueuedPayouts(rows){
+ if(payoutDispatching||!currentUser)return;
+ payoutDispatching=true;
+ try{
+  const {data}=await db.auth.getSession(),token=data.session?.access_token;
+  if(!token)return;
+  for(const payout of rows){
+   const response=await fetch("/api/money/payout",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({payout_id:payout.id})});
+   const result=await response.json().catch(()=>({}));
+   if(!response.ok){msg("walletMsg",result.error||"Automatic payout is waiting for provider setup.");break;}
+   msg("walletMsg",result.message||"Payout processing.");
+  }
+ }catch(e){msg("walletMsg",e.message);}finally{payoutDispatching=false;}
+}
+async function loadRecipient(){
+ const {data,error}=await db.from("izandla_money_recipients").select("account_name,bank_name,account_last4,verified_at").eq("user_id",currentUser.id).maybeSingle();
+ if(error){$("recipientStatus").textContent="Payout destination setup will be available after the payout migration is applied.";return;}
+ $("recipientStatus").textContent=data?"Verified destination: "+data.account_name+" · "+data.bank_name+" · ending "+data.account_last4:"No verified bank destination saved yet. Add one to enable automatic payouts at R100.";
+ await loadBanks();
+}
+async function loadBanks(){
+ const select=$("bankCode");
+ try{
+  const response=await fetch("/api/money/banks"),result=await response.json();
+  if(!response.ok)throw new Error(result.error||"Bank list unavailable.");
+  select.innerHTML='<option value="">Choose your bank</option>'+(result.banks||[]).map(b=>'<option value="'+safe(b.code)+'">'+safe(b.name)+'</option>').join("");
+ }catch(e){select.innerHTML='<option value="">Bank list unavailable</option>';msg("bankMsg",e.message);}
+}
+$("saveBankBtn").onclick=async()=>{
+ const account_name=$("bankAccountName").value.trim(),account_number=$("bankAccountNumber").value.trim(),bank_code=$("bankCode").value;
+ if(!account_name||!account_number||!bank_code){msg("bankMsg","Complete all bank fields.");return;}
+ const {data}=await db.auth.getSession(),token=data.session?.access_token;
+ if(!token){msg("bankMsg","Please sign in again.");return;}
+ $("saveBankBtn").disabled=true;msg("bankMsg","Verifying your payout destination with Paystack…");
+ try{
+  const response=await fetch("/api/money/recipient",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({account_name,account_number,bank_code})});
+  const result=await response.json();if(!response.ok)throw new Error(result.error||"Could not save bank destination.");
+  msg("bankMsg",result.message||"Bank destination verified.");$("bankAccountNumber").value="";await loadRecipient();await loadWallet();
+ }catch(e){msg("bankMsg",e.message);}finally{$("saveBankBtn").disabled=false;}
+};
 async function loadCampaigns(){
  const box=$("campaignList");const {data,error}=await db.from("izandla_money_campaigns").select("id,title,description,activity_type,reward_per_completion,rules,ends_at").eq("status","active").order("created_at",{ascending:false});
  if(error){box.textContent="Campaign list unavailable. Apply the Izandla Money migration first. "+error.message;return;}
