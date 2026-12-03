@@ -91,3 +91,9 @@ execute function public.izandla_award_first_referral_reward();
 -- to change izandla_requests.status to completed/successful. Review existing
 -- UPDATE RLS policies before enabling cash payouts. This ledger records pending
 -- rewards; it does not initiate bank or wallet transfers.
+
+
+-- Administrator review access for the existing Izandla admin account.
+DROP POLICY IF EXISTS "Izandla admin can review referral earnings" ON public.izandla_referral_earnings;
+CREATE POLICY "Izandla admin can review referral earnings" ON public.izandla_referral_earnings FOR ALL TO authenticated USING (lower(coalesce(auth.jwt() ->> 'email', '')) = 'izandla.one@gmail.com') WITH CHECK (lower(coalesce(auth.jwt() ->> 'email', '')) = 'izandla.one@gmail.com');
+GRANT UPDATE(status) ON public.izandla_referral_earnings TO authenticated;
