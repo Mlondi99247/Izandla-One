@@ -263,7 +263,7 @@ grant update on public.izandla_money_sponsors, public.izandla_money_campaigns,
 create or replace function public.izandla_money_set_submission_reward()
 returns trigger language plpgsql security definer
 set search_path = pg_catalog, public
-as $
+as $$
 declare
   v_reward numeric(10,2);
 begin
@@ -278,7 +278,7 @@ begin
   new.reviewed_by := null;
   new.reviewed_at := null;
   return new;
-end $;
+end $$;
 drop trigger if exists izandla_money_submission_reward on public.izandla_money_submissions;
 create trigger izandla_money_submission_reward
 before insert on public.izandla_money_submissions
