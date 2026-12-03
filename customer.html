@@ -585,7 +585,8 @@ async function loadDashboard(user) {
   $("referralCode").textContent =
     "IZ" + user.id.replace(/-/g,"").substring(0,8).toUpperCase();
 
-  await loadOrders();\n  await loadReferralEarnings();
+  await loadOrders();
+  await loadReferralEarnings();
 }
 
 // ==========================================
