@@ -33,7 +33,7 @@ https://izandla-one.vercel.app/api/money/paystack-webhook
 
 Subscribe to transfer events: transfer.success, transfer.failed, and transfer.reversed. The webhook verifies Paystack's signature before changing payout status.
 
-Paystack's South African bank recipient type is basa, currency is ZAR. Fully automated transfers require the merchant's transfer approval settings to permit automated release; if Paystack requests OTP, the payout remains processing until the merchant completes the required approval.
+Paystack's South African bank recipient type is basa, currency is ZAR. South African account resolution is not available through the standard recipient flow, so members must carefully double-check the account number and bank before saving it. Fully automated transfers require the merchant's transfer approval settings to permit automated release; if Paystack requests OTP, the payout remains processing until the merchant completes the required approval.
 
 ## 4. How the money flow works
 
@@ -46,7 +46,7 @@ Paystack's South African bank recipient type is basa, currency is ZAR. Fully aut
 7. When approved earnings reach R100 and the member has a saved Paystack bank recipient, the database automatically queues the payout.
 8. The Money page can dispatch a queued payout while open; the scheduled Vercel job also checks the queue daily. Paystack webhooks reconcile the final result.
 
-The R100 minimum applies to payout requests. Pending, rejected and cancelled activities do not create spendable earnings. A queued or processing payout is not a completed bank transfer.
+The R100 minimum applies to payout requests. Pending, rejected and cancelled activities do not create spendable earnings. A queued or processing payout is not a completed bank transfer. The scheduled job checks once per day; opening the Money page can attempt a queued transfer sooner.
 
 ## 5. Important controls
 
