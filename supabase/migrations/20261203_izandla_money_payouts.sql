@@ -109,36 +109,3 @@ revoke all on function public.izandla_money_request_payout(numeric) from public,
 grant execute on function public.izandla_money_request_payout(numeric) to authenticated;
 
 
--- Bring existing verified R10 first-referral rewards into the unified Money wallet.
-create or replace function public.izandla_money_sync_referral_reward()
-returns trigger language plpgsql security definer
-set search_path = pg_catalog, public
-as $$
-begin
-  if new.status in ('approved','paid') and
-     (tg_op='INSERT' or old.status is distinct from new.status) then
-    insert into public.izandla_money_ledger(user_id,entry_type,amount,status,source_type,source_id,description)
-    values(new.inviter_user_id,'credit',new.amount,'approved','referral_reward',new.id::text,'Verified R10 customer referral reward')
-    on conflict(source_type,source_id,entry_type) do nothing;
-  end if;
-  if new.status='paid' and (tg_op='INSERT' or old.status is distinct from new.status) then
-    insert into public.izandla_money_ledger(user_id,entry_type,amount,status,source_type,source_id,description)
-    values(new.inviter_user_id,'debit',new.amount,'paid','referral_payout',new.id::text,'Previously paid referral reward')
-    on conflict(source_type,source_id,entry_type) do nothing;
-  end if;
-  return new;
-end $$;
-drop trigger if exists izandla_money_referral_reward_sync on public.izandla_referral_earnings;
-create trigger izandla_money_referral_reward_sync
-after insert or update of status on public.izandla_referral_earnings
-for each row execute function public.izandla_money_sync_referral_reward();
-
-insert into public.izandla_money_ledger(user_id,entry_type,amount,status,source_type,source_id,description)
-select inviter_user_id,'credit',amount,'approved','referral_reward',id::text,'Verified R10 customer referral reward'
-from public.izandla_referral_earnings where status in ('approved','paid')
-on conflict(source_type,source_id,entry_type) do nothing;
-
-insert into public.izandla_money_ledger(user_id,entry_type,amount,status,source_type,source_id,description)
-select inviter_user_id,'debit',amount,'paid','referral_payout',id::text,'Previously paid referral reward'
-from public.izandla_referral_earnings where status='paid'
-on conflict(source_type,source_id,entry_type) do nothing;
