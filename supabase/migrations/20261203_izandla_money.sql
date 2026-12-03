@@ -249,3 +249,56 @@ grant select,insert on public.izandla_money_deposits to authenticated;
 grant select,insert on public.izandla_money_submissions to authenticated;
 grant select on public.izandla_money_ledger to authenticated;
 grant select on public.izandla_money_payouts to authenticated;
+
+
+create or replace function public.izandla_money_admin_activate_campaign(p_campaign_id uuid)
+returns void language plpgsql security definer
+set search_path = pg_catalog, public, auth
+as $$
+declare v_campaign public.izandla_money_campaigns%rowtype;
+declare v_confirmed numeric(12,2);
+begin
+  if lower(coalesce(auth.jwt()->>'email','')) <> 'izandla.one@gmail.com' then
+    raise exception 'Administrator access required.';
+  end if;
+  select * into v_campaign from public.izandla_money_campaigns where id=p_campaign_id for update;
+  if not found then raise exception 'Campaign not found.'; end if;
+  if v_campaign.status not in ('pending_funding','paused') then raise exception 'Campaign is not awaiting activation.'; end if;
+  select coalesce(sum(amount),0) into v_confirmed
+    from public.izandla_money_deposits
+   where campaign_id=p_campaign_id and status='confirmed';
+  if v_confirmed < v_campaign.budget_total then
+    raise exception 'Confirmed sponsor deposits must cover the full campaign budget before activation.';
+  end if;
+  update public.izandla_money_campaigns set status='active' where id=p_campaign_id;
+end $$;
+
+create or replace function public.izandla_money_admin_set_payout(p_payout_id uuid,p_status text,p_reference text default null)
+returns void language plpgsql security definer
+set search_path = pg_catalog, public, auth
+as $$
+declare
+  v_payout public.izandla_money_payouts%rowtype;
+begin
+  if lower(coalesce(auth.jwt()->>'email','')) <> 'izandla.one@gmail.com' then
+    raise exception 'Administrator access required.';
+  end if;
+  if p_status not in ('paid','failed','processing') then raise exception 'Invalid payout status.'; end if;
+  select * into v_payout from public.izandla_money_payouts where id=p_payout_id for update;
+  if not found then raise exception 'Payout not found.'; end if;
+  if v_payout.status in ('paid','failed','cancelled') then raise exception 'Payout is already finalised.'; end if;
+  update public.izandla_money_payouts
+     set status=p_status,
+         provider_reference=coalesce(nullif(trim(p_reference),''),provider_reference),
+         failure_reason=case when p_status='failed' then 'Payment failed or requires manual follow-up' else null end,
+         processed_at=case when p_status in ('paid','failed') then now() else null end
+   where id=p_payout_id;
+  update public.izandla_money_ledger
+     set status=case when p_status='paid' then 'paid' when p_status='failed' then 'reversed' else 'pending' end
+   where source_type='payout' and source_id=p_payout_id::text and entry_type='debit';
+end $$;
+
+revoke all on function public.izandla_money_admin_activate_campaign(uuid) from public,anon,authenticated;
+revoke all on function public.izandla_money_admin_set_payout(uuid,text,text) from public,anon,authenticated;
+grant execute on function public.izandla_money_admin_activate_campaign(uuid) to authenticated;
+grant execute on function public.izandla_money_admin_set_payout(uuid,text,text) to authenticated;
