@@ -302,7 +302,7 @@ footer {
   <!-- REFERRALS -->
   <div id="referralPanel" class="card hidden">
     <h2>🤝 Invite and Earn</h2>
-    <p>Invite friends and family to join Izandla One.</p>
+    <p>Invite friends and family. Earn <strong>R10 once</strong> when each person you invite completes their first successful ride or order. Cancelled and failed transactions do not qualify.</p>
 
     <div class="stat">
       <div class="small">Your customer referral code</div>
@@ -313,7 +313,7 @@ footer {
     <button class="full secondary" onclick="shareReferral()">Invite a friend</button>
 
     <div class="notice">
-      Referral tracking and earnings will be connected to verified referral records. No referral earnings are credited by this display alone.
+      R10 referral rewards are recorded only after the invited customer completes their first successful ride or order. Rewards must pass server-side verification; this screen does not itself send cash. Minimum cash redemption: R100.
     </div>
   </div>
 
@@ -361,6 +361,13 @@ const db = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_KEY
 );
+
+const incomingReferralCode = (() => {
+  const fromUrl = new URLSearchParams(window.location.search).get('ref');
+  const valid = fromUrl && /^[A-Z0-9]{6,20}$/i.test(fromUrl) ? fromUrl.toUpperCase() : null;
+  if (valid) { try { sessionStorage.setItem('iz_referral_code', valid); } catch(e) {} }
+  try { return valid || sessionStorage.getItem('iz_referral_code') || null; } catch(e) { return valid; }
+})();
 
 // Existing Izandla database structure
 const REQUEST_TABLE = "izandla_requests";
@@ -441,7 +448,8 @@ async function register() {
       data:{
         full_name:name,
         phone:phone,
-        role:"customer"
+        role:"customer",
+        referral_code:incomingReferralCode
       }
     }
   });
@@ -714,8 +722,8 @@ async function shareReferral() {
   const code = $("referralCode").textContent;
 
   const text =
-    "Join Izandla One! Quality uplifts the world. My referral code is " +
-    code + ". Visit https://izandla-one.vercel.app/";
+    "Join Izandla One! Quality uplifts the world. Use my invite link: https://izandla-one.vercel.app/?ref=" +
+    encodeURIComponent(code) + ". I earn R10 after your first successful ride or order.";
 
   if (navigator.share) {
     try {
