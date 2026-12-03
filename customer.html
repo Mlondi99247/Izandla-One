@@ -301,7 +301,11 @@ footer {
 
   <!-- REFERRALS -->
   <div id="referralPanel" class="card hidden">
-    <h2>🤝 Invite and Earn</h2>
+    <h2>🤝 Your earning activities</h2>
+    <div class="stat"><strong>R10</strong><div class="small">Invite a new customer. Get one R10 reward after their first successful ride or order.</div></div>
+    <div class="stat"><strong>50% cashback</strong><div class="small">Every 3rd, 6th, 9th and subsequent qualifying successful ride/order earns cashback equal to half the eligible ride or delivery fee.</div></div>
+    <div class="stat"><strong>Driver earnings</strong><div class="small">Apply as a driver, get verified, go online and accept available rides or deliveries. Earnings depend on completed jobs and agreed fares.</div></div>
+    <h3>Invite and Earn</h3>
     <p>Invite friends and family. Earn <strong>R10 once</strong> when each person you invite completes their first successful ride or order. Cancelled and failed transactions do not qualify.</p>
 
     <div class="stat">
@@ -540,7 +544,7 @@ db.auth.onAuthStateChange((event,session) => {
   }
 });
 
-async function initialize() {
+async async function initialize() {
   const {data,error} = await db.auth.getSession();
 
   if (error) {
@@ -557,7 +561,7 @@ async function initialize() {
 // LOAD CUSTOMER DASHBOARD
 // ==========================================
 
-async function loadDashboard(user) {
+async async function loadDashboard(user) {
   if (!user) return;
 
   $("authSection").classList.add("hidden");
@@ -577,7 +581,7 @@ async function loadDashboard(user) {
   $("referralCode").textContent =
     "IZ" + user.id.replace(/-/g,"").substring(0,8).toUpperCase();
 
-  await loadOrders();
+  await loadOrders();\n  await loadReferralEarnings();
 }
 
 // ==========================================
