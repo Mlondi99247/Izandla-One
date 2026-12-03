@@ -1,9 +1,10 @@
-const {json,requireUser,paystack,supabaseRest}=require("../../lib/izandla-money");
+const {json,requireUser,paystack,supabaseRest,PAYSTACK_SECRET_KEY}=require("../../lib/izandla-money");
 module.exports=async function handler(req,res){
  if(req.method!=="POST"){res.setHeader("Allow","POST");return json(res,405,{error:"Method not allowed"});}
  let payout=null;
  try{
   const user=await requireUser(req),id=String(req.body?.payout_id||"");
+  if(!PAYSTACK_SECRET_KEY)return json(res,503,{error:"Automatic payouts are not enabled yet. Izandla must add its Paystack secret key to Vercel server environment variables."});
   if(!/^[0-9a-f-]{36}$/i.test(id))return json(res,400,{error:"A valid payout ID is required."});
   const rows=await supabaseRest("izandla_money_payouts?select=id,user_id,amount,status,provider_reference&id=eq."+encodeURIComponent(id)+"&user_id=eq."+encodeURIComponent(user.id));
   payout=rows[0];
