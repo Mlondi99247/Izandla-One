@@ -458,10 +458,19 @@ async function activateNtlakanipho(){
 
 async function activateDriver(id) {
   if (!confirm(
-    "Have you checked this driver's identity, licence and required documents? Activate this driver?"
+    "Activate this driver only after approving their identity document and driver licence?"
   )) return;
 
   clearError();
+  const {data:docs,error:docsError}=await db.from("izandla_driver_documents")
+    .select("document_type,review_status").eq("driver_id",Number(id));
+  if(docsError){showError(docsError);return;}
+  const identityOK=(docs||[]).some(x=>x.document_type==="identity"&&x.review_status==="approved");
+  const licenceOK=(docs||[]).some(x=>x.document_type==="driver_licence"&&x.review_status==="approved");
+  if(!identityOK||!licenceOK){
+    showError("Cannot activate yet. Approve both the identity document and driver licence first.");
+    return;
+  }
 
   const {error} = await db.rpc("izandla_admin_set_driver",{
     p_driver_id:Number(id),
