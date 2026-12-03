@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Izandla One Money</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--blue:#168bd2;--dark:#104b78;--light:#eaf6ff;--ink:#193b55;--muted:#71869a;--line:#dceaf5}
+*{box-sizing:border-box}body{margin:0;background:#f2f8fd;color:var(--ink);font-family:Arial,sans-serif}
+header{background:linear-gradient(120deg,#087ac3,#42b5f5);color:#fff;padding:22px 17px;border-radius:0 0 22px 22px}
+.head{max-width:950px;margin:auto;display:flex;justify-content:space-between;gap:10px;align-items:center}.logo{font-weight:900;font-size:22px}.tag{font-size:12px;margin-top:5px}
+main{max-width:950px;margin:auto;padding:16px}.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:17px;margin:0 0 14px;box-shadow:0 3px 12px #1e5a820b}
+h2{font-size:19px;margin:0 0 12px}h3{font-size:15px;margin:0 0 8px}p{line-height:1.5}input,textarea,select{width:100%;padding:12px;border:1px solid #cbddea;border-radius:10px;margin:6px 0 11px;font:inherit}button{background:var(--blue);color:#fff;border:0;border-radius:10px;padding:12px 15px;font-weight:bold;cursor:pointer}button.secondary{background:#e5f3ff;color:#1266a3}button.danger{background:#e74c62}.full{width:100%;margin-top:6px}.hidden{display:none!important}.small{font-size:12px;color:var(--muted)}.notice{padding:12px;background:#edf7ff;border-radius:10px;font-size:13px;line-height:1.5;margin:10px 0}.warn{background:#fff5e5;color:#805400}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.stat{background:#eaf6ff;border-radius:12px;padding:14px}.stat strong{display:block;color:#087ac3;font-size:23px;margin-bottom:5px}.tabs{display:flex;gap:7px;overflow:auto;margin-bottom:12px}.tabs button{white-space:nowrap;background:#e3f2ff;color:#1266a3}.tabs button.active{background:var(--blue);color:#fff}.item{border-top:1px solid var(--line);padding:12px 0}.pill{display:inline-block;border-radius:20px;padding:4px 8px;background:#e8f4ff;color:#087ac3;font-size:11px}.row{display:flex;justify-content:space-between;gap:10px;align-items:center}.message{font-size:13px;white-space:pre-wrap;color:#1266a3;margin:8px 0}
+@media(max-width:600px){.stats{grid-template-columns:1fr 1fr}.head{align-items:flex-start}}
+</style>
+</head>
+<body>
+<header><div class="head"><div><div class="logo">🤝 IZANDLA ONE MONEY</div><div class="tag">Earn fairly. Grow together. Quality uplifts the world.</div></div><a href="/" style="color:white;font-size:13px">Home</a></div></header>
+<main>
+<section id="auth" class="card">
+<h2>Welcome to Izandla Money</h2><p class="small">Sign in with your existing Izandla One customer account. New members can register here.</p>
+<label>Email</label><input id="email" type="email" autocomplete="email" placeholder="Your email address">
+<label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Password">
+<button class="full" id="loginBtn">Sign in</button><button class="full secondary" id="signupBtn">Create account</button><div id="authMsg" class="message"></div>
+</section>
+<section id="app" class="hidden">
+<div class="card"><div class="row"><div><div class="small">YOUR MONEY DASHBOARD</div><h2 id="welcome">Welcome</h2></div><button class="secondary" id="logoutBtn">Sign out</button></div>
+<div class="stats"><div class="stat"><strong id="available">R0.00</strong><span class="small">Available earnings</span></div><div class="stat"><strong id="pending">R0.00</strong><span class="small">Pending review</span></div><div class="stat"><strong id="paid">R0.00</strong><span class="small">Paid out</span></div></div>
+<div class="notice warn">Only verified sponsor-funded activities can earn campaign rewards. A reward becomes available after Izandla approves your proof. Minimum payout request: R100. A queued payout is not proof that a bank transfer has happened.</div></div>
+<div class="tabs"><button class="active" data-tab="activities">Activities</button><button data-tab="wallet">My Wallet</button><button data-tab="sponsor">Become a Sponsor</button></div>
+<section id="activities" class="card"><h2>Sponsored activities</h2><p class="small">Complete an activity once, submit proof, and wait for verification. Never pay to join an activity.</p><div id="campaignList">Loading active campaigns…</div></section>
+<section id="wallet" class="card hidden"><h2>My earnings</h2><div id="ledgerList">Loading wallet…</div><h3 style="margin-top:18px">Request a payout</h3><label>Amount (R)</label><input id="payoutAmount" type="number" min="100" step="0.01" placeholder="100.00"><button id="payoutBtn" class="full">Queue payout request</button><div id="walletMsg" class="message"></div><div class="notice warn">Payout requests are securely recorded in your account. Live automatic bank transfers will only switch on after Izandla configures and tests its server-side payout provider and your payout destination is verified.</div><div id="payoutList"></div></section>
+<section id="sponsor" class="card hidden"><h2>Bring opportunities to the community</h2><p>Businesses can fund videos, surveys, product promotions and community challenges. Campaigns only go live after sponsor approval and the payment has been confirmed by Izandla.</p><div id="sponsorState"></div><div id="sponsorForm"><label>Business / sponsor name</label><input id="businessName" maxlength="160" placeholder="Registered business or sponsor name"><label>Contact email</label><input id="businessEmail" type="email" placeholder="Business email"><label>Contact phone</label><input id="businessPhone" type="tel" placeholder="Business phone"><button id="sponsorApply" class="full">Submit sponsor application</button></div><div id="campaignForm" class="hidden"><h3>Create a campaign proposal</h3><label>Campaign title</label><input id="campaignTitle" maxlength="120" placeholder="Example: Try our new product"><label>What should participants do?</label><textarea id="campaignDescription" rows="3" maxlength="2000" placeholder="Explain the activity and what proof is required."></textarea><label>Activity type</label><select id="activityType"><option value="video_view">Watch a sponsored video</option><option value="survey">Complete a survey</option><option value="product_promotion">Product promotion</option><option value="community_challenge">Community challenge</option></select><label>Reward per approved completion (R)</label><input id="reward" type="number" min="1" max="1000" step="0.50" placeholder="5.00"><label>Total campaign budget (R)</label><input id="budget" type="number" min="100" step="1" placeholder="1000"><label>Campaign rules / proof</label><textarea id="rules" rows="3" placeholder="Tell participants exactly what counts."></textarea><button id="campaignCreate" class="full">Submit campaign proposal</button></div><div id="sponsorMsg" class="message"></div><div class="notice">Sponsor deposits are currently reconciled by Izandla administration against the business payment reference. Do not send funds to an account number shown in an unverified message.</div></section>
+</section>
+</main>
+<script>
+const SUPABASE_URL="https://ejsdxxapryebecgmkekf.supabase.co";
+const SUPABASE_KEY="sb_publishable_hvKxq3KkZNrmKMSNXlyYWg_hmFm5AYd";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const $=id=>document.getElementById(id);
+let currentUser=null,sponsor=null;
+const money=n=>"R"+Number(n||0).toFixed(2);
+function safe(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function msg(id,t){$(id).textContent=t;}
+function tab(name){["activities","wallet","sponsor"].forEach(x=>$(x).classList.toggle("hidden",x!==name));document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));if(name==="wallet")loadWallet();if(name==="activities")loadCampaigns();if(name==="sponsor")loadSponsor();}
+document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>tab(b.dataset.tab)));
+async function start(){const {data}=await db.auth.getSession();if(data.session)showApp(data.session.user);}
+async function showApp(user){currentUser=user;$("auth").classList.add("hidden");$("app").classList.remove("hidden");$("welcome").textContent="Welcome, "+(user.user_metadata?.full_name||user.email||"member");await Promise.all([loadWallet(),loadCampaigns(),loadSponsor()]);}
+$("loginBtn").onclick=async()=>{const {data,error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error){msg("authMsg",error.message);return;}await showApp(data.user);};
+$("signupBtn").onclick=async()=>{const {data,error}=await db.auth.signUp({email:$("email").value.trim(),password:$("password").value,options:{data:{role:"customer"}}});if(error){msg("authMsg",error.message);return;}msg("authMsg",data.session?"Account created.":"Account created. Check your email to confirm, then sign in.");if(data.session)await showApp(data.user);};
+$("logoutBtn").onclick=async()=>{await db.auth.signOut();location.reload();};
+async function loadWallet(){
+ if(!currentUser)return;
+ const [ledgerRes,payoutRes]=await Promise.all([
+  db.from("izandla_money_ledger").select("id,entry_type,amount,status,description,created_at").eq("user_id",currentUser.id).order("created_at",{ascending:false}).limit(100),
+  db.from("izandla_money_payouts").select("id,amount,status,created_at,processed_at,provider_reference").eq("user_id",currentUser.id).order("created_at",{ascending:false}).limit(50)
+ ]);
+ if(ledgerRes.error){$("ledgerList").textContent="Money database is not ready yet. Apply the Izandla Money migration in Supabase. "+ledgerRes.error.message;return;}
+ const rows=ledgerRes.data||[];
+ const available=rows.reduce((s,r)=>s+(r.entry_type==="credit"&&r.status==="approved"?Number(r.amount):r.entry_type==="debit"&&["approved","pending"].includes(r.status)?-Number(r.amount):0),0);
+ const pending=rows.filter(r=>r.entry_type==="credit"&&r.status==="pending").reduce((s,r)=>s+Number(r.amount),0);
+ const paid=rows.filter(r=>r.entry_type==="debit"&&r.status==="paid").reduce((s,r)=>s+Number(r.amount),0);
+ $("available").textContent=money(available);$("pending").textContent=money(pending);$("paid").textContent=money(paid);
+ $("ledgerList").innerHTML=rows.length?rows.map(r=>'<div class="item"><div class="row"><b>'+safe(r.description)+'</b><span class="pill">'+safe(r.status)+'</span></div><div class="small">'+safe(new Date(r.created_at).toLocaleString())+' · '+safe(r.entry_type)+'</div><b>'+money(r.amount)+'</b></div>').join(""):"No earnings yet. Approved campaign rewards will appear here.";
+ const payouts=payoutRes.data||[];$("payoutList").innerHTML=payouts.length?"<h3 style='margin-top:18px'>Payout history</h3>"+payouts.map(p=>'<div class="item">'+money(p.amount)+' · '+safe(p.status)+'<div class="small">'+safe(new Date(p.created_at).toLocaleString())+'</div></div>').join(""):"";
+}
+async function loadCampaigns(){
+ const box=$("campaignList");const {data,error}=await db.from("izandla_money_campaigns").select("id,title,description,activity_type,reward_per_completion,rules,ends_at").eq("status","active").order("created_at",{ascending:false});
+ if(error){box.textContent="Campaign list unavailable. Apply the Izandla Money migration first. "+error.message;return;}
+ if(!data?.length){box.innerHTML="<div class='notice'>No funded activities are live yet. Sponsors will appear here after approval and payment verification.</div>";return;}
+ box.innerHTML=data.map(c=>'<article class="item"><div class="row"><h3>'+safe(c.title)+'</h3><span class="pill">'+safe(c.activity_type.replace(/_/g," "))+'</span></div><p>'+safe(c.description)+'</p><p><b>Reward: '+money(c.reward_per_completion)+'</b> per approved completion</p><p class="small">'+safe(c.rules||"Follow the campaign instructions and submit honest proof.")+'</p><label class="small">Proof link (optional)</label><input id="proof-'+c.id+'" type="url" placeholder="https://…"><label class="small">Your response / proof details</label><textarea id="response-'+c.id+'" rows="2" placeholder="Describe what you completed."></textarea><button class="full" onclick="submitActivity(\''+c.id+'\')">Submit activity for review</button></article>').join("");
+}
+async function submitActivity(id){
+ const proof=$("proof-"+id).value.trim(),response=$("response-"+id).value.trim();
+ const {error}=await db.from("izandla_money_submissions").insert({campaign_id:id,user_id:currentUser.id,proof_url:proof||null,response_data:{description:response},status:"pending_review"});
+ if(error){alert(error.code==="23505"?"You have already submitted this campaign.":error.message);return;}
+ alert("Submitted. Your activity is pending Izandla verification.");loadWallet();
+}
+async function loadSponsor(){
+ const {data,error}=await db.from("izandla_money_sponsors").select("*").eq("owner_user_id",currentUser.id).maybeSingle();
+ if(error){$("sponsorState").textContent="Sponsor area will be available after the database migration is applied.";return;}
+ sponsor=data;
+ if(!sponsor){$("sponsorForm").classList.remove("hidden");$("campaignForm").classList.add("hidden");$("sponsorState").innerHTML="";return;}
+ $("sponsorForm").classList.add("hidden");
+ $("sponsorState").innerHTML="<div class='notice'>Sponsor application: <b>"+safe(sponsor.business_name)+"</b> · "+safe(sponsor.status)+". Campaign proposals can be created after sponsor approval.</div>";
+ $("campaignForm").classList.toggle("hidden",sponsor.status!=="approved");
+}
+$("sponsorApply").onclick=async()=>{
+ const name=$("businessName").value.trim();if(name.length<2){msg("sponsorMsg","Enter your business name.");return;}
+ const {error}=await db.from("izandla_money_sponsors").insert({owner_user_id:currentUser.id,business_name:name,contact_email:$("businessEmail").value.trim()||currentUser.email,contact_phone:$("businessPhone").value.trim()||null});
+ msg("sponsorMsg",error?error.message:"Sponsor application submitted for review.");await loadSponsor();
+};
+$("campaignCreate").onclick=async()=>{
+ const title=$("campaignTitle").value.trim(),description=$("campaignDescription").value.trim(),reward=Number($("reward").value),budget=Number($("budget").value);
+ if(title.length<3||description.length<10||!Number.isFinite(reward)||reward<=0||!Number.isFinite(budget)||budget<100||reward>budget){msg("sponsorMsg","Check title, description, reward and minimum R100 budget.");return;}
+ const {error}=await db.from("izandla_money_campaigns").insert({sponsor_id:sponsor.id,title,description,activity_type:$("activityType").value,reward_per_completion:reward,budget_total:budget,budget_remaining:budget,status:"pending_funding",rules:$("rules").value.trim()||null});
+ msg("sponsorMsg",error?error.message:"Campaign proposal submitted. Izandla will review it and confirm funding before it goes live.");
+};
+$("payoutBtn").onclick=async()=>{
+ const amount=Number($("payoutAmount").value);if(!Number.isFinite(amount)||amount<100){msg("walletMsg","Minimum payout is R100.");return;}
+ const {data,error}=await db.rpc("izandla_money_request_payout",{p_amount:amount});
+ msg("walletMsg",error?error.message:"Payout request queued: "+data+". This is a request record, not a completed transfer.");
+ await loadWallet();
+};
+db.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_IN"&&session)setTimeout(()=>showApp(session.user),0);if(event==="SIGNED_OUT")location.reload();});
+start();
+</script>
+</body>
+</html>
