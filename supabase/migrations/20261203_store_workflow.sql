@@ -20,35 +20,11 @@ alter table public.izandla_profiles
   add constraint izandla_profiles_role_check
   check (role in ('admin','store','driver')) not valid;
 
-create or replace function public.izandla_admin_set_driver(p_driver_id bigint,p_approved boolean)
-returns boolean
-language plpgsql
-security definer
-set search_path=pg_catalog,public,auth
-as $$
-declare v_user_id uuid;
-begin
-  if auth.uid() is null or lower(coalesce(auth.jwt()->>'email','')) <> 'izandla.one@gmail.com' then
-    raise exception 'Administrator access required.';
-  end if;
-  update public.izandla_drivers
-     set verified=coalesce(p_approved,false),
-         activated=coalesce(p_approved,false),
-         available=false
-   where id=p_driver_id
-   returning user_id into v_user_id;
-  if v_user_id is null then raise exception 'Driver application not found.'; end if;
-  if coalesce(p_approved,false) then
-    insert into public.izandla_profiles(user_id,role,store_id)
-    values(v_user_id,'driver',null)
-    on conflict(user_id) do update set role='driver',store_id=null;
-  else
-    update public.izandla_profiles set role='driver',store_id=null where user_id=v_user_id and role='driver';
-  end if;
-  return true;
-end $$;
-revoke all on function public.izandla_admin_set_driver(bigint,boolean) from public,anon;
-grant execute on function public.izandla_admin_set_driver(bigint,boolean) to authenticated;
+-- Driver approval is defined in the later UUID-based migration
+-- 20261204_driver_approval_notifications.sql. Remove the obsolete BIGINT
+-- signature so rerunning this store migration cannot restore it.
+drop function if exists public.izandla_admin_set_driver(bigint,boolean);
+
 
 create or replace function public.izandla_store_orders()
 returns setof public.izandla_requests
