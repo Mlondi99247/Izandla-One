@@ -66,7 +66,7 @@ async function loadIdentity(){
  await loadOrders(true);startLive();
 }
 function normalizeDetails(value){if(value&&typeof value==="object")return value;try{return JSON.parse(value||"{}")}catch{return {customer_notes:String(value||"")}}}
-function orderState(order){const d=normalizeDetails(order.details);return d.store_order_state||order.status||"new"}
+function orderState(order){const d=normalizeDetails(order.details);if(order.driver_id)return "driver assigned";return d.store_order_state||order.status||"new"}
 function renderOrders(){
  const list=$("ordersList");let rows=orders;
  if(filter==="active")rows=orders.filter(o=>!["completed","cancelled","rejected"].includes(String(orderState(o)).toLowerCase()));
