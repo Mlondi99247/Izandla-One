@@ -680,7 +680,7 @@ function isRideService(s){return /ride|delivery|petrol|diesel|gas swap/i.test(s)
 function isDriverRequest(s){return /ride|food delivery|petrol|diesel|gas swap/i.test(s)}
 function rideFare(km){return 20+Math.max(0,Number(km)||0)*5}
 function updateRideFare(){
- let km=Number($('reqKm').value||0),fare=rideFare(km);
+ let km=Number(requestRouteKm||0),fare=rideFare(km);
  $('rideFare').textContent='R'+fare.toFixed(2);
  $('rideFareBreakdown').textContent='R20.00 base fare + '+km.toFixed(1)+' km × R5.00 = R'+fare.toFixed(2);
 }
