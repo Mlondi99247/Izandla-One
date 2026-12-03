@@ -232,7 +232,7 @@ begin
   if p_amount is null or p_amount < 100 or p_amount <> round(p_amount,2) then raise exception 'Minimum payout is R100 and amounts must use two decimal places.'; end if;
   perform 1 from auth.users where id=auth.uid() for update;
   select coalesce(sum(case when entry_type='credit' and status='approved' then amount
-                           when entry_type='debit' and status in ('approved','pending') then -amount
+                           when entry_type='debit' and status in ('approved','pending','paid') then -amount
                            else 0 end),0)
     into v_available from public.izandla_money_ledger where user_id=auth.uid();
   if p_amount > v_available then raise exception 'Requested payout exceeds your available balance.'; end if;
