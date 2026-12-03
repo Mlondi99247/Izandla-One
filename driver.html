@@ -299,19 +299,8 @@ async function createDriverRecords(user,name,phone){
   );
  }
 
- // Create driver profile only if missing.
-
- if(!profile){
-  const {error} = await db
-   .from("izandla_profiles")
-   .insert({
-    user_id:user.id,
-    role:"driver",
-    store_id:null
-   });
-
-  if(error) throw error;
- }
+ // A pending driver must not assign their own application role.
+ // Administration creates the driver profile after checking documents.
 
  // Check existing driver application.
 
