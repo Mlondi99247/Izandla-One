@@ -107,10 +107,20 @@ $("saveBankBtn").onclick=async()=>{
   msg("bankMsg",result.message||"Bank destination verified.");$("bankAccountNumber").value="";await loadRecipient();await loadWallet();
  }catch(e){msg("bankMsg",e.message);}finally{$("saveBankBtn").disabled=false;}
 };
+function showExternalOpportunities(databaseError){
+ const box=$("campaignList");
+ const errorNote=databaseError
+  ? '<div class="notice warn"><b>Izandla Money setup needed:</b> the campaigns table is missing from Supabase. Apply <code>supabase/migrations/20261203_izandla_money.sql</code> in Supabase SQL Editor, then refresh. Details: '+safe(databaseError.message)+'</div>'
+  : '<div class="notice">There are no sponsor-funded Izandla activities live yet. These independent research panels are available to South Africans; they are not Izandla campaigns and do not pay into your Izandla wallet.</div>';
+ box.innerHTML=errorNote+
+ '<article class="item"><h3>TGM Panel South Africa</h3><p>Free market-research surveys. TGM states that completed surveys can earn up to US$2.08; payout options include PayPal from US$3 or a CY.SEND gift card.</p><p class="small">Survey invitations and eligibility vary. No guaranteed earnings.</p><a href="https://tgmpanel.co.za/" target="_blank" rel="noopener">Visit official TGM Panel</a></article>'+
+ '<article class="item"><h3>Triaba South Africa</h3><p>Free consumer surveys. Triaba lists PayPal, virtual cards and selected South African airtime or gift-card options; survey rewards vary.</p><p class="small">Check the reward and withdrawal threshold shown in your account before starting.</p><a href="https://www.triaba.com/za" target="_blank" rel="noopener">Visit official Triaba South Africa</a></article>'+
+ '<article class="item"><h3>Springvale Online Research Panel</h3><p>South African research panel advertising cash EFT and airtime rewards for eligible surveys.</p><p class="small">Survey invitations are not guaranteed; confirm the terms and payment details directly with the provider.</p><a href="https://www.springvaleonline.co.za/get-paid-for-surveys" target="_blank" rel="noopener">Visit Springvale Online</a></article>';
+}
 async function loadCampaigns(){
  const box=$("campaignList");const {data,error}=await db.from("izandla_money_campaigns").select("id,title,description,activity_type,reward_per_completion,rules,ends_at").eq("status","active").order("created_at",{ascending:false});
- if(error){box.textContent="Campaign list unavailable. Apply the Izandla Money migration first. "+error.message;return;}
- if(!data?.length){box.innerHTML="<div class='notice'>No funded activities are live yet. Sponsors will appear here after approval and payment verification.</div>";return;}
+ if(error){showExternalOpportunities(error);return;}
+ if(!data?.length){showExternalOpportunities(null);return;}
  box.innerHTML=data.map(c=>'<article class="item"><div class="row"><h3>'+safe(c.title)+'</h3><span class="pill">'+safe(c.activity_type.replace(/_/g," "))+'</span></div><p>'+safe(c.description)+'</p><p><b>Reward: '+money(c.reward_per_completion)+'</b> per approved completion</p><p class="small">'+safe(c.rules||"Follow the campaign instructions and submit honest proof.")+'</p><input type="hidden" id="reward-'+c.id+'" value="'+Number(c.reward_per_completion)+'"><label class="small">Proof link (optional)</label><input id="proof-'+c.id+'" type="url" placeholder="https://…"><label class="small">Your response / proof details</label><textarea id="response-'+c.id+'" rows="2" placeholder="Describe what you completed."></textarea><button class="full" onclick="submitActivity(\''+c.id+'\')">Submit activity for review</button></article>').join("");
 }
 async function submitActivity(id){
