@@ -351,6 +351,15 @@ Rides and food delivery: R20 base + R5/km. Store and restaurant commission: 0%. 
 <button class="btn primary" onclick="confirmRequestCheckout()">Confirm request</button>
 <button class="btn outline" onclick="editRequest()">← Edit details</button>
 </div>
+<div id="rideJourney" class="card hide" style="margin-top:14px">
+ <h3>🚗 Your Izandla ride</h3><p id="rideJourneyMessage" class="small muted">Your request has been sent.</p>
+ <div id="rideJourneySteps" style="display:grid;gap:9px;margin:14px 0">
+  <div data-ride-step="new" class="journey-step">① Request received</div><div data-ride-step="accepted" class="journey-step">② Driver assigned</div><div data-ride-step="in_progress" class="journey-step">③ Ride in progress</div><div data-ride-step="completed" class="journey-step">④ Ride completed</div>
+ </div>
+ <button class="btn outline" type="button" onclick="enableRideNotifications()">🔔 Enable ride notifications</button>
+ <p id="rideNotificationHint" class="small muted">Keep Izandla open for live ride updates. Sign in to track this ride across sessions.</p>
+ <button class="btn outline" type="button" onclick="showView('home')">Back to home</button>
+</div>
 </div>
 </section>
 
@@ -660,6 +669,7 @@ function requestPayload(){
 let requestRouteMap=null,foodRouteMap=null,requestRouteLayer=null,foodRouteLayer=null;
 let requestRouteKm=null,foodRouteKm=null,requestRoutePoints=null,foodRoutePoints=null;
 let requestDistanceType='road_route',foodDistanceType='road_route';
+let customerRideTimer=null,customerRideId=null,lastRideStatus=null;
 async function geocodeIzandla(query){
  const q=String(query||'').trim();
  if(q.length<2)throw new Error('Enter a village, area, street or nearby landmark.');
@@ -752,7 +762,13 @@ function updateRideFare(){
  $('rideFare').textContent='R'+fare.toFixed(2);
  $('rideFareBreakdown').textContent='R20.00 base fare + '+km.toFixed(1)+' km × R5.00 = R'+fare.toFixed(2);
 }
-function editRequest(){$('requestCheckout').classList.add('hide');$('requestForm').classList.remove('hide')}
+function editRequest(){$('requestCheckout').classList.add('hide');$('rideJourney').classList.add('hide');$('requestForm').classList.remove('hide')}
+function rideStatusLabel(status){const s=String(status||'new').toLowerCase();if(['completed','successful'].includes(s))return 'completed';if(['in_progress','picked_up','on_trip'].includes(s))return 'in_progress';if(['accepted','assigned','driver_assigned'].includes(s))return 'accepted';return 'new'}
+function renderRideJourney(status){const current=rideStatusLabel(status),order=['new','accepted','in_progress','completed'],labels={new:'Request received — awaiting driver',accepted:'Driver assigned — preparing pickup',in_progress:'Your ride is in progress',completed:'Ride completed — thank you for riding with Izandla'};$('rideJourneyMessage').textContent=labels[current]||'Ride update';document.querySelectorAll('[data-ride-step]').forEach(el=>{const idx=order.indexOf(el.getAttribute('data-ride-step')),now=order.indexOf(current);el.style.cssText='padding:12px 14px;border-radius:12px;border:1px solid '+(idx<=now?'#79c9f4':'#d9e7f0')+';background:'+(idx<=now?'#e7f6ff':'#f8fbfd')+';color:'+(idx<=now?'#07558e':'#8195a5')+';font-weight:'+(idx===now?'800':'600')})}
+async function enableRideNotifications(){if(!('Notification'in window)){$('rideNotificationHint').textContent='This browser does not support notifications. Keep the app open to see ride updates.';return}const p=await Notification.requestPermission();$('rideNotificationHint').textContent=p==='granted'?'Notifications enabled. Keep Izandla open for live updates.':'Notifications were not enabled. Updates remain visible in the app.'}
+function stopCustomerRideTracking(){if(customerRideTimer){clearInterval(customerRideTimer);customerRideTimer=null}}
+async function refreshCustomerRideStatus(){if(!customerRideId||!user?.id)return;const {data,error}=await initDB().from('izandla_requests').select('status,verified').eq('id',customerRideId).eq('customer_user_id',user.id).maybeSingle();if(error||!data)return;const status=String(data.status||'new').toLowerCase();renderRideJourney(status);if(lastRideStatus&&lastRideStatus!==status){const messages={accepted:'A driver has accepted your ride.',in_progress:'Your ride has started.',picked_up:'Your journey is underway.',completed:'Your ride is complete. Thank you!',successful:'Your ride is complete. Thank you!',cancelled:'Your ride was cancelled.'};if(messages[status]){toast('Izandla ride update — '+messages[status]);if('Notification'in window&&Notification.permission==='granted')try{new Notification('Izandla ride update',{body:messages[status],icon:'/icons/izandla-handshake.svg'})}catch(e){}}}lastRideStatus=status;if(['completed','successful','cancelled','rejected','failed'].includes(status))stopCustomerRideTracking()}
+function startCustomerRideTracking(id){stopCustomerRideTracking();customerRideId=id;lastRideStatus=null;$('requestForm').classList.add('hide');$('requestCheckout').classList.add('hide');$('rideJourney').classList.remove('hide');if(!user?.id){$('rideJourneyMessage').textContent='Request received. Sign in to your Izandla customer account to follow driver and trip status.';return}renderRideJourney('new');refreshCustomerRideStatus();customerRideTimer=setInterval(refreshCustomerRideStatus,9000)}
 async function submitRequest(e){
  e.preventDefault();let r=requestPayload();
  if(!r.name||!r.phone||!r.pickup)return toast('Complete your name, WhatsApp and pickup/service address.');
@@ -770,7 +786,8 @@ async function confirmRequestCheckout(){
  let routeData=requestRoutePoints?{pickup_coordinates:{lat:requestRoutePoints.pickup.lat,lon:requestRoutePoints.pickup.lon},dropoff_coordinates:{lat:requestRoutePoints.dropoff.lat,lon:requestRoutePoints.dropoff.lon},...routeUrlBundle(requestRoutePoints.pickup,requestRoutePoints.dropoff)}:{};
  let details={pickup_address:r.pickup,dropoff_address:r.dropoff||null,estimated_distance_km:isRide?r.km:null,distance_calculation_type:isRide?'road_route':null,distance_is_estimate:false,base_fare:isRide?20:null,per_km_rate:isRide?5:null,estimated_fare:r.fare,customer_notes:r.notes,source:'customer_web',payment_method:payment,payment_status:'pending',...routeData,store_commission_percent:0,liquor_commission_percent:2,izandla_deduction_amount:5,izandla_deduction_trigger:'only_after_successful_completion'};
  try{
-  await insertRequest({service:r.service,customer_name:r.name,phone:r.phone,details,status:'new',verified:false,available_to_drivers:isDriverRequest(r.service)});
+  const savedRequestId=await insertRequest({service:r.service,customer_name:r.name,phone:r.phone,details,status:'new',verified:false,available_to_drivers:isDriverRequest(r.service)});
+  if(isRide&&savedRequestId)startCustomerRideTracking(savedRequestId);
   contactWhatsApp(`IZANDLA ONE REQUEST\nService: ${r.service}\nName: ${r.name}\nWhatsApp: ${r.phone}\nPickup: ${r.pickup}\nDestination: ${r.dropoff||'Not supplied'}\nDistance: ${isRide?r.km+' km':'Not applicable'}\nEstimated fare: ${r.fare!==null?'R'+r.fare.toFixed(2):'Quote required'}\nPayment preference: ${payment}\nNotes: ${r.notes||'None'}`);
   pendingRequest=null;$('requestCheckout').classList.add('hide');$('requestForm').reset();
   toast('Request submitted. Izandla will confirm your provider and payment arrangement.');
@@ -783,6 +800,11 @@ async function insertRequest(payload){
  const row={...payload,details,customer_user_id:user?.id||session.data?.session?.user?.id||null,verified:false,available_to_drivers:false};
  let {error}=await initDB().from('izandla_requests').insert(row);
  if(error)throw error;
+ if(row.customer_user_id){
+  const found=await initDB().from('izandla_requests').select('id').eq('customer_user_id',row.customer_user_id).eq('phone',row.phone).order('created_at',{ascending:false}).limit(1).maybeSingle();
+  return found.data?.id||null;
+ }
+ return null;
 }
 
 /* Garden, school and property maintenance requests */
