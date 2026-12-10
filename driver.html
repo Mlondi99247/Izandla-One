@@ -896,6 +896,16 @@ async function toggleDriverAvailability(){
  }catch(e){alert("Could not update availability: "+e.message)}
  finally{button.disabled=false}
 }
+async function updateRideProgress(requestId,nextStatus){
+ const label=nextStatus==="in_progress"?"start this ride":"complete this ride";
+ if(!confirm("Are you sure you want to "+label+"?"))return;
+ try{
+  const {data,error}=await db.rpc("izandla_driver_update_ride_status",{p_request_id:String(requestId),p_status:nextStatus});
+  if(error)throw error;
+  showDriverNotice(nextStatus==="in_progress"?"Ride started. The customer will receive an update.":"Ride completed. The customer will receive an update.","success");
+  await loadMyAcceptedJobs();await loadJobs();
+ }catch(e){alert("Could not update ride: "+e.message+" If this is the first setup, ask the administrator to run the ride lifecycle SQL migration in Supabase.")}
+}
 async function loadMyAcceptedJobs(){
  const box=$("myJobsList");if(!box||!currentDriverId)return;
  const {data,error}=await db.from("izandla_requests")
@@ -909,9 +919,11 @@ async function loadMyAcceptedJobs(){
   const info=job.details&&typeof job.details==="object"?job.details:{};
   const g=info.google_maps_url||"";
   const o=info.openstreetmap_url||"";
+  const isRide=/ride/i.test(job.service||"");
+  const action=isRide&&job.status==="accepted"?'<button type="button" onclick="updateRideProgress(\''+job.id+'\',\'in_progress\')">START RIDE</button>':(isRide&&["in_progress","picked_up"].includes(job.status)?'<button type="button" onclick="updateRideProgress(\''+job.id+'\',\'completed\')">COMPLETE RIDE</button>':"");
   return '<article class="job"><h3>'+String(job.service||"Job").replace(/[&<>"]/g,"")+'</h3><p>Request #'+job.id+' · '+String(job.status||"accepted")+'</p><p>'+(info.pickup_address||info.store_name||"Pickup")+' → '+(info.dropoff_address||info.delivery_address||"Destination")+'</p>'+
    (g?'<a target="_blank" rel="noopener" href="'+g+'">Navigate with Google Maps ↗</a> ':"")+
-   (o?'<a target="_blank" rel="noopener" href="'+o+'">OpenStreetMap ↗</a>':"")+'</article>';
+   (o?'<a target="_blank" rel="noopener" href="'+o+'">OpenStreetMap ↗</a>':"")+action+'</article>';
  }).join("");
 }
 $("availabilityButton").addEventListener("click",toggleDriverAvailability);
