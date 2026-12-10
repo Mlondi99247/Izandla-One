@@ -671,25 +671,48 @@ let requestRouteKm=null,foodRouteKm=null,requestRoutePoints=null,foodRoutePoints
 let requestDistanceType='road_route',foodDistanceType='road_route';
 let customerRideTimer=null,customerRideId=null,lastRideStatus=null;
 async function geocodeIzandla(query){
- const q=String(query||'').trim();
- if(q.length<2)throw new Error('Enter a village, area, street or nearby landmark.');
- const variants=[q+', South Africa'];
- if(!/south africa|eastern cape|western cape|kwazulu|gauteng|limpopo|free state|mpumalanga|north west|northern cape/i.test(q)){
-  variants.push(q+', Bizana, Eastern Cape, South Africa');
-  variants.push(q+', Winnie Madikizela-Mandela Local Municipality, Eastern Cape, South Africa');
+ const original=String(query||'').trim().replace(/\\s+/g,' ');
+ if(original.length<2)throw new Error('Enter a village, area, street or nearby landmark.');
+ // Never silently append Bizana: search the place the customer actually entered.
+ const parts=original.split(',').map(x=>x.trim()).filter(Boolean);
+ const withoutHouseNumber=original.replace(/^\\s*\\d+[A-Za-z]?\\s+/,'').trim();
+ const province=/kwazulu|kwa-zulu|kzn|durban|queensburgh|malvern|umhlanga|pinetown|inanda|isipingo/i.test(original)
+  ? 'KwaZulu-Natal'
+  : /bizana|mbizana|eastern cape|nhlikhwe|ntlakwe|port edward|flagstaff/i.test(original)
+   ? 'Eastern Cape' : '';
+ const variants=[original];
+ if(withoutHouseNumber && withoutHouseNumber!==original)variants.push(withoutHouseNumber);
+ if(parts.length>1){
+  const noNumberParts=parts.map((p,i)=>i===0?p.replace(/^\\d+[A-Za-z]?\\s+/,'').trim():p).filter(Boolean);
+  if(noNumberParts.length)variants.push(noNumberParts.join(', '));
  }
- for(const term of [...new Set(variants)]){
+ if(province && !/south africa/i.test(original))variants.push(original+', '+province+', South Africa');
+ if(province && withoutHouseNumber!==original)variants.push(withoutHouseNumber+', '+province+', South Africa');
+ if(!/south africa/i.test(original))variants.push(original+', South Africa');
+ const unique=[...new Set(variants.filter(Boolean))];
+ const tokens=original.toLowerCase().split(/[^a-z0-9]+/).filter(t=>t.length>2 && !['south','africa','road','street','drive','avenue'].includes(t));
+ let best=null,bestScore=-1;
+ for(const term of unique){
   try{
-   const url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=za&q='+encodeURIComponent(term);
-   const response=await fetch(url,{headers:{'Accept':'application/json'}});
+   const params=new URLSearchParams({format:'jsonv2',limit:'5',countrycodes:'za',addressdetails:'1',q:term});
+   const response=await fetch('https://nominatim.openstreetmap.org/search?'+params.toString(),{headers:{'Accept':'application/json'}});
    if(!response.ok)continue;
    const rows=await response.json();
-   if(rows.length)return {lat:Number(rows[0].lat),lon:Number(rows[0].lon),label:rows[0].display_name,search_term:term};
+   for(const row of rows){
+    const label=String(row.display_name||'');
+    const hay=(label+' '+JSON.stringify(row.address||{})).toLowerCase();
+    const score=tokens.reduce((n,t)=>n+(hay.includes(t)?1:0),0);
+    if(score>bestScore){bestScore=score;best=row;}
+   }
+   // Prefer a strong match from the most precise query; later variants are fallbacks.
+   if(rows.length && bestScore>=Math.max(2,Math.ceil(tokens.length*.6)))break;
   }catch(err){}
  }
- throw new Error('Village or address not found yet. Try village + Bizana and add a nearby school, shop, church or landmark.');
+ if(best){
+  return {lat:Number(best.lat),lon:Number(best.lon),label:best.display_name,search_term:best.query||original};
+ }
+ throw new Error('OpenStreetMap could not match this address. Try the street and suburb without the house number, or use a nearby mapped shop, school or landmark. No distance or fare will be guessed.');
 }
-
 async function getDrivingRoute(a,b){
  const url='https://router.project-osrm.org/route/v1/driving/'+a.lon+','+a.lat+';'+b.lon+','+b.lat+'?overview=full&geometries=geojson&steps=false';
  const response=await fetch(url);
