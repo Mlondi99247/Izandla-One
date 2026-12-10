@@ -119,7 +119,25 @@ footer a{color:#bae6fd}
 .main-menu .menu-button:last-child{grid-column:auto}
 }
 @media(max-width:420px){.two{grid-template-columns:1fr}.wrap{padding:13px}.hero{padding:22px 17px}}
-</style>
+<style>
+.hero{background:radial-gradient(circle at 90% 8%,#69c9ff 0,transparent 35%),linear-gradient(135deg,#063b63,#087fc1 58%,#39b8f3);border-radius:24px;box-shadow:0 16px 38px #07558e24;padding:28px 22px;color:#fff;position:relative;overflow:hidden}
+.hero h2{font-size:clamp(25px,6vw,36px);line-height:1.08;max-width:560px;margin:0 0 12px}
+.hero p{color:#e3f5ff;max-width:540px}
+.hero .btn.light{background:#fff;color:#07558e;border:0;box-shadow:0 5px 14px #002b4b22}
+.member-reward{margin:15px 0;padding:16px 18px;border-radius:18px;background:linear-gradient(110deg,#e5f5ff,#fff);border:1px solid #b9e4ff;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.member-reward strong{display:block;color:#07558e;font-size:25px}
+.member-reward span{font-size:12px;color:#46677f}
+#v-request .card{border-radius:22px;border:1px solid #d8eafa;box-shadow:0 12px 34px #164b6c12}
+#v-request .ride-hero{border-radius:20px;padding:20px;background:linear-gradient(120deg,#e3f5ff,#f8fcff);border:1px solid #c7e8fb}
+#v-request .ride-hero h3{font-size:22px;color:#07558e}
+#v-request .field input,#v-request .field textarea{border-radius:13px;min-height:48px;border:1px solid #c7ddec}
+#v-request .farebox{border:1px solid #a8dcfb;border-radius:17px;background:linear-gradient(130deg,#eaf7ff,#fff);padding:18px}
+#v-request .farebox strong{font-size:32px;color:#087fc1}
+#requestRouteStatus{padding:12px;border-radius:12px;background:#f1f8fd;line-height:1.45}
+#requestRouteLinks a{display:inline-block;padding:11px 13px;background:#e8f5ff;border-radius:11px;text-decoration:none}
+#requestRouteMap{height:290px;border-radius:17px}
+@media(max-width:480px){.member-reward{align-items:flex-start}.hero{padding:24px 18px}}
+</style></style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
 <style>.iz-map{height:260px;width:100%;border-radius:14px;border:1px solid #d7e4ef;margin:12px 0;z-index:1}.route-links{display:flex;gap:12px;flex-wrap:wrap;margin:10px 0}.route-links a{color:#0369a1;font-weight:700;text-decoration:underline}.route-status{font-size:13px;margin:8px 0;color:#334155}</style>
 </head>
@@ -138,14 +156,15 @@ footer a{color:#bae6fd}
 <main class="wrap">
 <section id="v-home" class="view active">
 <div class="hero">
-<h2>Spotless Homes. Everyday Solutions.</h2>
-<p>Move, eat, clean, build and access helpful local services — all in one place.</p>
+<h2>Your journey. Your community. One trusted app.</h2>
+<p>Book a ride, follow your trip and stay updated from pickup to safe arrival.</p>
 <div class="actions">
 <button class="btn light" onclick="showView('cleaning')">Explore Cleaning</button>
 <button class="btn light" onclick="openRequest('Ride request')">Request a Ride</button>
 </div>
 </div>
 
+<div class="member-reward"><div><strong>Up to R24 cashback</strong><span>Member participation reward · eligibility and approval apply</span></div><div style="font-size:30px" aria-hidden="true">🏆</div></div>
 <!-- IZANDLA ONE CUSTOMER LOYALTY BUTTON -->
 <div style="padding:12px;text-align:center;background:#eaf6ff;">
   <a href="/customer.html"
@@ -621,15 +640,15 @@ function renderConstruction(){
 
 /* Ride and service requests */
 function openRequest(s){
- requestDistanceType='road_route';requestRouteKm=null;requestRoutePoints=null;$('reqKm').value='';$('requestRouteStatus').textContent='Choose pickup and destination, then calculate your driving route.';$('requestRouteLinks').innerHTML='';if(requestRouteMap&&requestRouteLayer){requestRouteMap.removeLayer(requestRouteLayer);requestRouteLayer=null;}
+ requestDistanceType='road_route';requestRouteKm=null;requestRoutePoints=null;$('reqKm').value='';$('requestRouteStatus').textContent='OpenStreetMap calculates the real road distance. No straight-line estimates.';$('requestRouteLinks').innerHTML='';if(requestRouteMap&&requestRouteLayer){requestRouteMap.removeLayer(requestRouteLayer);requestRouteLayer=null;}
  $('requestTitle').textContent=s;$('reqService').value=s;
  $('requestForm').classList.remove('hide');$('requestCheckout').classList.add('hide');
- $('reqDropoff').required=isDriverRequest(s);$('reqDropoff').placeholder='Village / area + Bizana or nearest landmark';
+ $('reqDropoff').required=isDriverRequest(s);$('reqDropoff').placeholder='Destination: village, street or nearby mapped landmark';
  let ride=isRideService(s);
  $('rideDistanceWrap').classList.toggle('hide',!ride);$('rideFareBox').classList.toggle('hide',!ride);
  $('reqKm').required=ride;$('reqKm').value='';
  $('rideFare').textContent='R20.00';$('rideFareBreakdown').textContent='R20 base fare + R5 per kilometre';
- $('reqPickup').placeholder=ride?'Village / area + Bizana or nearest landmark':'Enter village, area or nearest landmark';
+ $('reqPickup').placeholder=ride?'Pickup: village, street or nearby mapped landmark':'Enter village, area or nearest landmark';
  showView('request');
 }
 function requestPayload(){
@@ -660,12 +679,7 @@ async function geocodeIzandla(query){
  }
  throw new Error('Village or address not found yet. Try village + Bizana and add a nearby school, shop, church or landmark.');
 }
-function estimateRoadDistanceKm(a,b){
- const rad=n=>n*Math.PI/180,dLat=rad(b.lat-a.lat),dLon=rad(b.lon-a.lon);
- const h=Math.sin(dLat/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLon/2)**2;
- const straight=6371*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h));
- return Math.max(0.5,straight*1.35);
-}
+
 async function getDrivingRoute(a,b){
  const url='https://router.project-osrm.org/route/v1/driving/'+a.lon+','+a.lat+';'+b.lon+','+b.lat+'?overview=full&geometries=geojson&steps=false';
  const response=await fetch(url);
@@ -698,16 +712,12 @@ async function calculateRequestRoute(){
  const status=$('requestRouteStatus');status.textContent='Finding pickup and destination. Trying road routing…';
  try{
   const pickup=await geocodeIzandla($('reqPickup').value),dropoff=await geocodeIzandla($('reqDropoff').value);
-  let route=null,km=0;
-  try{route=await getDrivingRoute(pickup,dropoff);km=route.distance/1000;requestDistanceType='road_route';
-   status.textContent='Road route found: '+km.toFixed(2)+' km · approx. '+Math.round(route.duration/60)+' minutes (traffic not included).';
-  }catch(routeError){km=estimateRoadDistanceKm(pickup,dropoff);requestDistanceType='estimated_straight_line_x1_35';
-   status.textContent='ROAD ROUTE NOT AVAILABLE. Estimated distance: about '+km.toFixed(1)+' km. This fare is provisional; driver/admin must confirm the actual road distance before the trip.';
-  }
-  requestRouteKm=km;requestRoutePoints={pickup,dropoff};
-  $('reqKm').value=(requestDistanceType==='road_route'?km.toFixed(2):'About '+km.toFixed(1))+' km'+(requestDistanceType==='road_route'?'':' · estimate');
-  updateRideFare();paintIzandlaMap('request',pickup,dropoff,route);routeLinks(pickup,dropoff,'requestRouteLinks');
- }catch(e){requestRouteKm=null;$('reqKm').value='';status.textContent=e.message;toast(e.message)}
+  const route=await getDrivingRoute(pickup,dropoff),km=route.distance/1000;
+  requestDistanceType='road_route';requestRouteKm=km;requestRoutePoints={pickup,dropoff};
+  $('reqKm').value=km.toFixed(2)+' km';updateRideFare();
+  status.textContent='Verified OpenStreetMap road route: '+km.toFixed(2)+' km · approx. '+Math.round(route.duration/60)+' minutes. Google Maps is available for navigation.';
+  paintIzandlaMap('request',pickup,dropoff,route);routeLinks(pickup,dropoff,'requestRouteLinks');
+ }catch(e){requestRouteKm=null;requestRoutePoints=null;requestDistanceType='road_route';$('reqKm').value='';$('rideFare').textContent='Route required';$('rideFareBreakdown').textContent='No fare until OpenStreetMap finds a real road route.';status.textContent='No verified road distance. Try a nearby mapped landmark or correct the address. No estimated fare has been created.';toast(e.message)}
 }
 async function calculateFoodRoute(){
  const status=$('foodRouteStatus');status.textContent='Finding the selected store and your delivery address…';
@@ -715,16 +725,12 @@ async function calculateFoodRoute(){
   if(!activeFoodStore)throw new Error('Select a store before calculating delivery.');
   const store=await geocodeIzandla(activeFoodStore.name+' '+activeFoodStore.location);
   const destination=await geocodeIzandla($('foodDeliveryAddress').value);
-  let route=null,km=0;
-  try{route=await getDrivingRoute(store,destination);km=route.distance/1000;foodDistanceType='road_route';
-   status.textContent='Store-to-door road route: '+km.toFixed(2)+' km · approx. '+Math.round(route.duration/60)+' minutes (traffic not included).';
-  }catch(routeError){km=estimateRoadDistanceKm(store,destination);foodDistanceType='estimated_straight_line_x1_35';
-   status.textContent='Road route unavailable. Estimated distance about '+km.toFixed(1)+' km; Izandla must confirm the actual road distance and delivery fee.';
-  }
-  foodRouteKm=km;foodRoutePoints={store,destination};
-  $('foodDeliveryKm').value=(foodDistanceType==='road_route'?km.toFixed(2):'About '+km.toFixed(1))+' km'+(foodDistanceType==='road_route'?'':' · estimate');
+  const route=await getDrivingRoute(store,destination),km=route.distance/1000;
+  foodDistanceType='road_route';foodRouteKm=km;foodRoutePoints={store,destination};
+  $('foodDeliveryKm').value=km.toFixed(2)+' km';
+  status.textContent='Verified OpenStreetMap road route: '+km.toFixed(2)+' km · approx. '+Math.round(route.duration/60)+' minutes.';
   paintIzandlaMap('food',store,destination,route);routeLinks(store,destination,'foodRouteLinks');updateFoodCheckoutDistance();
- }catch(e){foodRouteKm=null;$('foodDeliveryKm').value='';status.textContent=e.message;toast(e.message)}
+ }catch(e){foodRouteKm=null;foodRoutePoints=null;foodDistanceType='road_route';$('foodDeliveryKm').value='';status.textContent='No verified road route. Add a mapped nearby landmark or correct the delivery address. No estimated fee has been created.';toast(e.message)}
 }
 function updateFoodCheckoutDistance(){
  const box=$('foodCheckoutLines');if(!box||!foodRouteKm)return;
@@ -751,7 +757,7 @@ async function submitRequest(e){
  e.preventDefault();let r=requestPayload();
  if(!r.name||!r.phone||!r.pickup)return toast('Complete your name, WhatsApp and pickup/service address.');
  if(isDriverRequest(r.service)&&!r.dropoff)return toast('Enter the destination.');
- if(isRideService(r.service)&&(!requestRouteKm||requestRouteKm<=0))return toast('Calculate the automatic road route before continuing.');
+ if(isRideService(r.service)&&(!requestRouteKm||requestRouteKm<=0||requestDistanceType!=='road_route'))return toast('A verified OpenStreetMap road route is required before continuing.');
  let fare=isRideService(r.service)?rideFare(r.km):null;pendingRequest={...r,fare};
  let lines=`<div class="checkout-line"><span>Service</span><strong>${esc(r.service)}</strong></div><div class="checkout-line"><span>Pickup</span><strong>${esc(r.pickup)}</strong></div><div class="checkout-line"><span>Destination</span><strong>${esc(r.dropoff||'Not applicable')}</strong></div>`;
  if(fare!==null)lines+=`<div class="checkout-line"><span>Base fare</span><span>R20.00</span></div><div class="checkout-line"><span>Distance (${r.km.toFixed(1)} km × R5)</span><span>R${(r.km*5).toFixed(2)}</span></div><div class="checkout-line total-line"><span>Estimated total</span><strong>R${fare.toFixed(2)}</strong></div>`;
@@ -762,7 +768,7 @@ async function confirmRequestCheckout(){
  if(!pendingRequest)return;
  let r=pendingRequest,payment=$('requestPayment').value,isRide=isRideService(r.service);
  let routeData=requestRoutePoints?{pickup_coordinates:{lat:requestRoutePoints.pickup.lat,lon:requestRoutePoints.pickup.lon},dropoff_coordinates:{lat:requestRoutePoints.dropoff.lat,lon:requestRoutePoints.dropoff.lon},...routeUrlBundle(requestRoutePoints.pickup,requestRoutePoints.dropoff)}:{};
- let details={pickup_address:r.pickup,dropoff_address:r.dropoff||null,estimated_distance_km:isRide?r.km:null,distance_calculation_type:isRide?requestDistanceType:null,distance_is_estimate:isRide?requestDistanceType!=='road_route':false,base_fare:isRide?20:null,per_km_rate:isRide?5:null,estimated_fare:r.fare,customer_notes:r.notes,source:'customer_web',payment_method:payment,payment_status:'pending',...routeData,store_commission_percent:0,liquor_commission_percent:2,izandla_deduction_amount:5,izandla_deduction_trigger:'only_after_successful_completion'};
+ let details={pickup_address:r.pickup,dropoff_address:r.dropoff||null,estimated_distance_km:isRide?r.km:null,distance_calculation_type:isRide?'road_route':null,distance_is_estimate:false,base_fare:isRide?20:null,per_km_rate:isRide?5:null,estimated_fare:r.fare,customer_notes:r.notes,source:'customer_web',payment_method:payment,payment_status:'pending',...routeData,store_commission_percent:0,liquor_commission_percent:2,izandla_deduction_amount:5,izandla_deduction_trigger:'only_after_successful_completion'};
  try{
   await insertRequest({service:r.service,customer_name:r.name,phone:r.phone,details,status:'new',verified:false,available_to_drivers:isDriverRequest(r.service)});
   contactWhatsApp(`IZANDLA ONE REQUEST\nService: ${r.service}\nName: ${r.name}\nWhatsApp: ${r.phone}\nPickup: ${r.pickup}\nDestination: ${r.dropoff||'Not supplied'}\nDistance: ${isRide?r.km+' km':'Not applicable'}\nEstimated fare: ${r.fare!==null?'R'+r.fare.toFixed(2):'Quote required'}\nPayment preference: ${payment}\nNotes: ${r.notes||'None'}`);
@@ -862,7 +868,7 @@ async function confirmFoodCheckout(){
  let deliveryFee=20+km*5,total=subtotal+deliveryFee,commission=activeFoodStore?.type==='liquor'?2:0,payment=$('foodPayment').value;
  let items=foodCart.map(x=>({name:x.name,quantity:x.qty,unit_price:x.price,line_total:x.price*x.qty}));
  let routeData=foodRoutePoints?{pickup_coordinates:{lat:foodRoutePoints.store.lat,lon:foodRoutePoints.store.lon},dropoff_coordinates:{lat:foodRoutePoints.destination.lat,lon:foodRoutePoints.destination.lon},pickup_address:foodRoutePoints.store.label,...routeUrlBundle(foodRoutePoints.store,foodRoutePoints.destination)}:{};
- let details={source:'food_marketplace',store_id:activeFoodStore?.id||null,store_type:activeFoodStore?.type||null,store_name:activeFoodStore?.name||'Partner store',items,subtotal,delivery_distance_km:km,distance_calculation_type:foodDistanceType,distance_is_estimate:foodDistanceType!=='road_route',delivery_fee:deliveryFee,total,store_commission_percent:commission,izandla_deduction_amount:5,izandla_deduction_trigger:'only_after_successful_completion',payment_method:payment,payment_status:'pending',delivery_address:address,fulfilment_status:'awaiting_store_confirmation',...routeData};
+ let details={source:'food_marketplace',store_id:activeFoodStore?.id||null,store_type:activeFoodStore?.type||null,store_name:activeFoodStore?.name||'Partner store',items,subtotal,delivery_distance_km:km,distance_calculation_type:'road_route',distance_is_estimate:false,delivery_fee:deliveryFee,total,store_commission_percent:commission,izandla_deduction_amount:5,izandla_deduction_trigger:'only_after_successful_completion',payment_method:payment,payment_status:'pending',delivery_address:address,fulfilment_status:'awaiting_store_confirmation',...routeData};
  try{
   await insertRequest({service:'Food delivery',customer_name:name,phone,details,status:'new',verified:false,available_to_drivers:true});
   contactWhatsApp(`IZANDLA FOOD ORDER\nStore: ${details.store_name}\nCustomer: ${name}\nPhone: ${phone}\nDelivery: ${address}\nItems: ${items.map(i=>i.name+' x'+i.quantity).join(', ')}\nSubtotal: R${subtotal.toFixed(2)}\nDelivery fee: R${deliveryFee.toFixed(2)} (${km} km)\nTotal: R${total.toFixed(2)}\nStore commission: ${commission}%\nPayment preference: ${payment}\nIzandla R5 deduction only after successful completion`);
