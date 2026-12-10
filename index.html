@@ -747,7 +747,7 @@ async function confirmRequestCheckout(){
   toast('Request submitted. Izandla will confirm your provider and payment arrangement.');
  }catch(err){toast('Request not saved: '+err.message)}
 }
-async async function insertRequest(payload){
+async function insertRequest(payload){
  const session=await initDB().auth.getSession();
  const referralCode=(()=>{try{return sessionStorage.getItem('iz_referral_code')}catch(e){return null}})() || user?.user_metadata?.referral_code || null;
  const details={...(payload.details||{}),...(referralCode?{referral_code:referralCode}:{}),...(user?.id?{customer_user_id:user.id}:{})};
@@ -761,7 +761,7 @@ function prefillGarden(service){
  $('gardenService').value=service;
  $('gardenForm').scrollIntoView({behavior:'smooth',block:'start'});
 }
-async async function submitGardenRequest(event){
+async function submitGardenRequest(event){
  event.preventDefault();
  const service=$('gardenService').value,name=$('gardenName').value.trim(),phone=$('gardenPhone').value.trim(),address=$('gardenAddress').value.trim();
  if(!service||!name||!phone||!address)return toast('Please complete the service, name, phone and site address.');
