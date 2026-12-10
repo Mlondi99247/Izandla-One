@@ -175,6 +175,7 @@ footer a{color:#bae6fd}
 <button class="menu-button featured" onclick="openRequest('Ride request')"><span class="emoji">🚗</span><strong>Rides</strong><span>Request a safe, reliable trip</span></button>
 <button class="menu-button featured" onclick="showView('food')"><span class="emoji">🍔</span><strong>Meals</strong><span>Restaurants and groceries</span></button>
 <button class="menu-button featured" onclick="showView('cleaning')"><span class="emoji">🧹</span><strong>Cleaning</strong><span>Home, business and vehicle care</span></button>
+<button class="menu-button featured" onclick="showView('garden')"><span class="emoji">🌳</span><strong>Garden & Property Care</strong><span>Grass cutting, tree care, schools and renovations</span></button>
 <button class="menu-button featured" onclick="showView('construction')"><span class="emoji">🛠️</span><strong>Construction Level</strong><span>Repairs, installations and renovations</span></button>
 <button class="menu-button featured" onclick="showView('medical')"><span class="emoji">🩺</span><strong>Doctor / Vet</strong><span>Medical and veterinary requests</span></button>
 </div>
@@ -207,6 +208,31 @@ Rides and food delivery: R20 base + R5/km. Store and restaurant commission: 0%. 
 <div class="back"><button class="btn outline smallbtn" onclick="showView('home')">← Home</button><div><h2>IZANDLA CLEANING SERVICES</h2><div class="muted small">Quality uplifts the world 🌎</div></div></div>
 <div class="notice">Choose a service and optional add-ons. Cleaning bookings are sent to Izandla WhatsApp.</div>
 <div id="cleanCatalog" class="section catalog"></div>
+</section>
+
+<section id="v-garden" class="view">
+<div class="back"><button class="btn outline smallbtn" onclick="showView('home')">← Home</button><h2>Garden & Property Maintenance</h2></div>
+<div class="hero" style="padding:20px"><h2>Neat yards. Safe work. Quality finishes.</h2><p>Homes, schools, double-storey houses and commercial properties welcome. Final quotes are confirmed after a site visit.</p></div>
+<div class="section grid">
+<article class="clean"><span class="pill">HOME OFFER</span><h3>Home yard grass cutting</h3><div class="price">From R250</div><p>Grass cutting and tidy-up for a home yard. Entire-yard cleaning and additional work can be quoted.</p><button class="btn primary" onclick="prefillGarden('Home yard grass cutting')">Request booking</button></article>
+<article class="clean"><span class="pill">SCHOOL OFFER</span><h3>School grounds cleaning</h3><div class="price">From R850</div><p>Grass cutting and grounds cleaning for schools. Customer electricity is used for our electric machines.</p><button class="btn primary" onclick="prefillGarden('School grounds grass cutting and cleaning')">Request school quote</button></article>
+<article class="clean"><span class="pill">SITE VISIT QUOTE</span><h3>Tree and plant care</h3><div class="price">Custom quote</div><p>Tree felling or trimming, plant care, watering and full yard clean-ups.</p><button class="btn primary" onclick="prefillGarden('Tree felling / trimming and plant care')">Request quote</button></article>
+<article class="clean"><span class="pill">PROPERTY WORK</span><h3>Buildings and renovations</h3><div class="price">Custom quote</div><p>Double-storey buildings and modern big houses: maintenance, renovations, wall repairs, painting and general building work.</p><button class="btn primary" onclick="prefillGarden('Building maintenance / renovations')">Request site visit</button></article>
+</div>
+<div class="card section">
+<h3>Request a booking or site visit</h3>
+<div class="notice">Our machines are electric-powered, not petrol-powered. Electricity arrangements will be confirmed with you before the booking. Work scope and final price are agreed after assessment.</div>
+<form id="gardenForm" onsubmit="submitGardenRequest(event)">
+<div class="field"><label>Service required</label><select id="gardenService" required>
+<option value="">Choose a service</option><option>Home yard grass cutting</option><option>School grounds grass cutting and cleaning</option><option>Entire yard cleaning</option><option>Tree felling / trimming</option><option>Plant care and watering</option><option>Building maintenance / renovations</option><option>Wall repairs and painting</option><option>General building work</option><option>Multiple services / other</option></select></div>
+<div class="two"><div class="field"><label>Your name</label><input id="gardenName" required autocomplete="name"></div><div class="field"><label>WhatsApp / phone number</label><input id="gardenPhone" required inputmode="tel"></div></div>
+<div class="two"><div class="field"><label>Property / site address</label><input id="gardenAddress" required placeholder="Suburb, street or school name"></div><div class="field"><label>Property type</label><select id="gardenProperty"><option>Home</option><option>School</option><option>Commercial building</option><option>Large / double-storey house</option><option>Other</option></select></div></div>
+<div class="field"><label>Electricity available at the site?</label><select id="gardenPower"><option>Yes – customer electricity available</option><option>No – please discuss arrangements</option><option>Not sure</option></select></div>
+<div class="field"><label>Describe the yard, trees, building or work needed</label><textarea id="gardenNotes" rows="4" placeholder="Approximate yard size, grass height, tree details, repairs, painting, preferred visit time..."></textarea></div>
+<div class="actions"><button class="btn primary" type="submit">Send booking / quote request</button><button class="btn outline" type="button" onclick="contactWhatsApp('Hello Izandla One. I would like to arrange a garden or property maintenance site visit and final quote.')">Contact Izandla on WhatsApp</button></div>
+<p class="small muted">Submitting sends a request for follow-up; it does not confirm a booking or final price.</p>
+</form>
+</div>
 </section>
 
 <section id="v-food" class="view">
@@ -727,6 +753,26 @@ async function insertRequest(payload){
  const row={...payload,details,customer_user_id:user?.id||session.data?.session?.user?.id||null,verified:false,available_to_drivers:false};
  let {error}=await initDB().from('izandla_requests').insert(row);
  if(error)throw error;
+}
+
+/* Garden, school and property maintenance requests */
+function prefillGarden(service){
+ $('gardenService').value=service;
+ $('gardenForm').scrollIntoView({behavior:'smooth',block:'start'});
+}
+async function submitGardenRequest(event){
+ event.preventDefault();
+ const service=$('gardenService').value,name=$('gardenName').value.trim(),phone=$('gardenPhone').value.trim(),address=$('gardenAddress').value.trim();
+ if(!service||!name||!phone||!address)return toast('Please complete the service, name, phone and site address.');
+ const property=$('gardenProperty').value,power=$('gardenPower').value,notes=$('gardenNotes').value.trim();
+ const price=service==='Home yard grass cutting'?'R250 starting price':service==='School grounds grass cutting and cleaning'?'R850 starting price':'Site visit quote required';
+ const details={source:'garden_property_maintenance',property_type:property,site_address:address,electricity_arrangement:power,customer_notes:notes,advertised_starting_price:price,quote_required:true,booking_status:'awaiting_site_assessment'};
+ try{
+  await insertRequest({service:'Garden & Property: '+service,customer_name:name,phone,details,status:'new',verified:false,available_to_drivers:false});
+  contactWhatsApp('IZANDLA ONE – GARDEN & PROPERTY REQUEST\\nService: '+service+'\\nCustomer: '+name+'\\nPhone: '+phone+'\\nSite: '+address+'\\nProperty: '+property+'\\nElectricity: '+power+'\\nStarting price: '+price+'\\nDetails: '+(notes||'Not supplied')+'\\nPlease arrange a site visit and confirm the final quote.');
+  $('gardenForm').reset();
+  toast('Request submitted. Izandla will follow up to arrange assessment and confirm your quote.');
+ }catch(error){toast('Request could not be saved: '+error.message)}
 }
 
 /* Food marketplace */
