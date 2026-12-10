@@ -671,11 +671,11 @@ let requestRouteKm=null,foodRouteKm=null,requestRoutePoints=null,foodRoutePoints
 let requestDistanceType='road_route',foodDistanceType='road_route';
 let customerRideTimer=null,customerRideId=null,lastRideStatus=null;
 async function geocodeIzandla(query){
- const original=String(query||'').trim().replace(/\\s+/g,' ');
+ const original=String(query||'').trim().replace(/\s+/g,' ');
  if(original.length<2)throw new Error('Enter a village, area, street or nearby landmark.');
  // Never silently append Bizana: search the place the customer actually entered.
  const parts=original.split(',').map(x=>x.trim()).filter(Boolean);
- const withoutHouseNumber=original.replace(/^\\s*\\d+[A-Za-z]?\\s+/,'').trim();
+ const withoutHouseNumber=original.replace(/^\s*\d+[A-Za-z]?\s+/,'').trim();
  const province=/kwazulu|kwa-zulu|kzn|durban|queensburgh|malvern|umhlanga|pinetown|inanda|isipingo/i.test(original)
   ? 'KwaZulu-Natal'
   : /bizana|mbizana|eastern cape|nhlikhwe|ntlakwe|port edward|flagstaff/i.test(original)
@@ -683,7 +683,7 @@ async function geocodeIzandla(query){
  const variants=[original];
  if(withoutHouseNumber && withoutHouseNumber!==original)variants.push(withoutHouseNumber);
  if(parts.length>1){
-  const noNumberParts=parts.map((p,i)=>i===0?p.replace(/^\\d+[A-Za-z]?\\s+/,'').trim():p).filter(Boolean);
+  const noNumberParts=parts.map((p,i)=>i===0?p.replace(/^\d+[A-Za-z]?\s+/,'').trim():p).filter(Boolean);
   if(noNumberParts.length)variants.push(noNumberParts.join(', '));
  }
  if(province && !/south africa/i.test(original))variants.push(original+', '+province+', South Africa');
