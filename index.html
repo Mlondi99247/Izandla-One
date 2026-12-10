@@ -221,7 +221,8 @@ Rides and food delivery: R20 base + R5/km. Store and restaurant commission: 0%. 
 </div>
 <div class="card section">
 <h3>Request a booking or site visit</h3>
-<div class="notice">Our machines are electric-powered, not petrol-powered. Electricity arrangements will be confirmed with you before the booking. Work scope and final price are agreed after assessment.</div>
+<div class="notice">Our machines are electric-powered, not petrol-powered. Customer electricity is required for both home and school jobs. Work scope and final price are agreed after assessment.</div>
+<div class="notice"><strong>Izandla member reward:</strong> R50 cash bonus for a participating Izandla member on an eligible, successfully completed and verified home service. <strong>School support:</strong> eligible school services can generate a bonus of up to R150, depending on the service selected. The school allocation is intended for the school's SGB support wallet to assist qualifying learners with essential needs such as stationery and school shoes. The SGB admin must verify each learner application before assistance is approved.</div>
 <form id="gardenForm" onsubmit="submitGardenRequest(event)">
 <div class="field"><label>Service required</label><select id="gardenService" required>
 <option value="">Choose a service</option><option>Home yard grass cutting</option><option>School grounds grass cutting and cleaning</option><option>Entire yard cleaning</option><option>Tree felling / trimming</option><option>Plant care and watering</option><option>Building maintenance / renovations</option><option>Wall repairs and painting</option><option>General building work</option><option>Multiple services / other</option></select></div>
@@ -746,7 +747,7 @@ async function confirmRequestCheckout(){
   toast('Request submitted. Izandla will confirm your provider and payment arrangement.');
  }catch(err){toast('Request not saved: '+err.message)}
 }
-async function insertRequest(payload){
+async async function insertRequest(payload){
  const session=await initDB().auth.getSession();
  const referralCode=(()=>{try{return sessionStorage.getItem('iz_referral_code')}catch(e){return null}})() || user?.user_metadata?.referral_code || null;
  const details={...(payload.details||{}),...(referralCode?{referral_code:referralCode}:{}),...(user?.id?{customer_user_id:user.id}:{})};
@@ -760,13 +761,14 @@ function prefillGarden(service){
  $('gardenService').value=service;
  $('gardenForm').scrollIntoView({behavior:'smooth',block:'start'});
 }
-async function submitGardenRequest(event){
+async async function submitGardenRequest(event){
  event.preventDefault();
  const service=$('gardenService').value,name=$('gardenName').value.trim(),phone=$('gardenPhone').value.trim(),address=$('gardenAddress').value.trim();
  if(!service||!name||!phone||!address)return toast('Please complete the service, name, phone and site address.');
  const property=$('gardenProperty').value,power=$('gardenPower').value,notes=$('gardenNotes').value.trim();
- const price=service==='Home yard grass cutting'?'R250 starting price':service==='School grounds grass cutting and cleaning'?'R850 starting price':'Site visit quote required';
- const details={source:'garden_property_maintenance',property_type:property,site_address:address,electricity_arrangement:power,customer_notes:notes,advertised_starting_price:price,quote_required:true,booking_status:'awaiting_site_assessment'};
+ const price=service==='Home yard grass cutting'?'R250 starting price; R50 eligible Izandla member cash bonus after verified completion':service==='School grounds grass cutting and cleaning'?'R850 starting price; school SGB allocation up to R150 depending on selected service':'Site visit quote required';
+ const isSchool=service==='School grounds grass cutting and cleaning';
+ const details={source:'garden_property_maintenance',property_type:property,site_address:address,electricity_arrangement:'Customer electricity required for electric-powered machines',customer_notes:notes,advertised_starting_price:price,quote_required:true,booking_status:'awaiting_site_assessment',participating_member_cash_bonus:service==='Home yard grass cutting'?50:0,member_bonus_status:'pending_eligibility_and_job_verification',school_sgb_bonus_max:isSchool?150:0,school_sgb_bonus_status:isSchool?'pending_service_selection_and_completion':'not_applicable',school_sgb_wallet_purpose:isSchool?'Restricted learner assistance; SGB admin verifies learner eligibility':'not_applicable'};
  try{
   await insertRequest({service:'Garden & Property: '+service,customer_name:name,phone,details,status:'new',verified:false,available_to_drivers:false});
   contactWhatsApp('IZANDLA ONE – GARDEN & PROPERTY REQUEST\\nService: '+service+'\\nCustomer: '+name+'\\nPhone: '+phone+'\\nSite: '+address+'\\nProperty: '+property+'\\nElectricity: '+power+'\\nStarting price: '+price+'\\nDetails: '+(notes||'Not supplied')+'\\nPlease arrange a site visit and confirm the final quote.');
