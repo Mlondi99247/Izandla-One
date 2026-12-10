@@ -787,7 +787,7 @@ async function confirmRequestCheckout(){
  let details={pickup_address:r.pickup,dropoff_address:r.dropoff||null,estimated_distance_km:isRide?r.km:null,distance_calculation_type:isRide?'road_route':null,distance_is_estimate:false,base_fare:isRide?20:null,per_km_rate:isRide?5:null,estimated_fare:r.fare,customer_notes:r.notes,source:'customer_web',payment_method:payment,payment_status:'pending',...routeData,store_commission_percent:0,liquor_commission_percent:2,izandla_deduction_amount:5,izandla_deduction_trigger:'only_after_successful_completion'};
  try{
   const savedRequestId=await insertRequest({service:r.service,customer_name:r.name,phone:r.phone,details,status:'new',verified:false,available_to_drivers:isDriverRequest(r.service)});
-  if(isRide&&savedRequestId)startCustomerRideTracking(savedRequestId);
+  if(isRide)startCustomerRideTracking(savedRequestId);
   contactWhatsApp(`IZANDLA ONE REQUEST\nService: ${r.service}\nName: ${r.name}\nWhatsApp: ${r.phone}\nPickup: ${r.pickup}\nDestination: ${r.dropoff||'Not supplied'}\nDistance: ${isRide?r.km+' km':'Not applicable'}\nEstimated fare: ${r.fare!==null?'R'+r.fare.toFixed(2):'Quote required'}\nPayment preference: ${payment}\nNotes: ${r.notes||'None'}`);
   pendingRequest=null;$('requestCheckout').classList.add('hide');$('requestForm').reset();
   toast('Request submitted. Izandla will confirm your provider and payment arrangement.');
