@@ -621,15 +621,15 @@ function renderConstruction(){
 
 /* Ride and service requests */
 function openRequest(s){
- requestRouteKm=null;requestRoutePoints=null;$('reqKm').value='';$('requestRouteStatus').textContent='Choose pickup and destination, then calculate your driving route.';$('requestRouteLinks').innerHTML='';if(requestRouteMap&&requestRouteLayer){requestRouteMap.removeLayer(requestRouteLayer);requestRouteLayer=null;}
+ requestDistanceType='road_route';requestRouteKm=null;requestRoutePoints=null;$('reqKm').value='';$('requestRouteStatus').textContent='Choose pickup and destination, then calculate your driving route.';$('requestRouteLinks').innerHTML='';if(requestRouteMap&&requestRouteLayer){requestRouteMap.removeLayer(requestRouteLayer);requestRouteLayer=null;}
  $('requestTitle').textContent=s;$('reqService').value=s;
  $('requestForm').classList.remove('hide');$('requestCheckout').classList.add('hide');
- $('reqDropoff').required=isDriverRequest(s);
+ $('reqDropoff').required=isDriverRequest(s);$('reqDropoff').placeholder='Village / area + Bizana or nearest landmark';
  let ride=isRideService(s);
  $('rideDistanceWrap').classList.toggle('hide',!ride);$('rideFareBox').classList.toggle('hide',!ride);
  $('reqKm').required=ride;$('reqKm').value='';
  $('rideFare').textContent='R20.00';$('rideFareBreakdown').textContent='R20 base fare + R5 per kilometre';
- $('reqPickup').placeholder=ride?'Enter pickup address and suburb':'Enter service address';
+ $('reqPickup').placeholder=ride?'Village / area + Bizana or nearest landmark':'Enter village, area or nearest landmark';
  showView('request');
 }
 function requestPayload(){
