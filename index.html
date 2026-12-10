@@ -820,7 +820,7 @@ async function insertRequest(payload){
  const session=await initDB().auth.getSession();
  const referralCode=(()=>{try{return sessionStorage.getItem('iz_referral_code')}catch(e){return null}})() || user?.user_metadata?.referral_code || null;
  const details={...(payload.details||{}),...(referralCode?{referral_code:referralCode}:{}),...(user?.id?{customer_user_id:user.id}:{})};
- const row={...payload,details,customer_user_id:user?.id||session.data?.session?.user?.id||null,verified:false,available_to_drivers:false};
+ const row={...payload,details,customer_user_id:user?.id||session.data?.session?.user?.id||null,verified:false,available_to_drivers:payload.available_to_drivers??false};
  let {error}=await initDB().from('izandla_requests').insert(row);
  if(error)throw error;
  if(row.customer_user_id){
