@@ -46,14 +46,7 @@ drop policy if exists "Anyone can view open shared trips" on public.izandla_shar
 create policy "Anyone can view open shared trips"
 on public.izandla_shared_trips for select
 to anon, authenticated
-using (
-  status = 'open'
-  or driver_user_id = auth.uid()
-  or exists (
-    select 1 from public.izandla_shared_bookings b
-    where b.trip_id = id and b.customer_user_id = auth.uid()
-  )
-);
+using (true);
 
 drop policy if exists "Customers and trip drivers can view shared bookings" on public.izandla_shared_bookings;
 create policy "Customers and trip drivers can view shared bookings"
@@ -155,7 +148,11 @@ begin
   ) values (
     p_trip_id, auth.uid(), trim(p_passenger_name), trim(p_passenger_phone),
     p_seats, v_per_seat, round(v_per_seat * p_seats, 2)
-  ) returning id into v_booking_id;
+  )
+  on conflict (trip_id, customer_user_id) do update
+    set seats = public.izandla_shared_bookings.seats + excluded.seats,
+        total_amount = public.izandla_shared_bookings.total_amount + excluded.total_amount
+  returning id into v_booking_id;
 
   update public.izandla_shared_trips
   set seats_booked = seats_booked + p_seats,
