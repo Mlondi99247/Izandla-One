@@ -337,8 +337,26 @@ Rides and food delivery: R20 base + R5/km. Store and restaurant commission: 0%. 
 <small class="muted">Distance is calculated from OpenStreetMap routing data. Google Maps links open navigation; no Google Maps API key is required.</small>
 </div>
 <div id="rideFareBox" class="farebox hide">
-<div class="small">YOUR ESTIMATED FARE</div><strong id="rideFare">R20.00</strong>
+<div class="small">ESTIMATED VEHICLE FARE</div><strong id="rideFare">R20.00</strong>
 <div id="rideFareBreakdown" class="small">R20 base fare + R5 per kilometre</div>
+</div>
+<div id="rideShareOptions" class="card hide" style="margin:14px 0;background:#f0f9ff;border:1px solid #c7e8fb">
+<h3 style="margin-top:0;color:#075985">🚌 Long-distance &amp; shared rides</h3>
+<p class="small muted">Choose how you want to travel. Shared-seat requests are matched and confirmed by Izandla; a seat is not reserved until confirmed.</p>
+<div class="field"><label for="rideMode">Trip type</label><select id="rideMode" onchange="updateRideFare()">
+<option value="private">Private vehicle — hire the vehicle</option>
+<option value="group_split">Travel as a group — split the vehicle fare</option>
+<option value="shared_seat">Join a shared ride — request seats</option>
+</select></div>
+<div class="two">
+<div class="field"><label for="ridePassengers">Passengers (including you)</label><select id="ridePassengers" onchange="updateRideFare()">
+<option value="1">1 passenger</option><option value="2">2 passengers</option><option value="3">3 passengers</option><option value="4">4 passengers</option><option value="5">5 passengers</option><option value="6">6 passengers</option>
+</select></div>
+<div class="field"><label for="rideDate">Travel date</label><input id="rideDate" type="date" required></div>
+</div>
+<div class="field"><label for="rideTime">Preferred departure time</label><input id="rideTime" type="time"></div>
+<div class="small muted" id="rideShareHint">A private vehicle fare is shown after the real road route is calculated.</div>
+<p class="small muted">Avanza 7-seater capacity: maximum 6 passengers when the driver is included in the 7 seats. The driver's vehicle documents and approved seating capacity must be checked before confirmation.</p>
 </div>
 <div class="field"><label>Additional instructions</label><textarea id="reqDetails" placeholder="Passengers, parcel details, preferred timing or special instructions"></textarea></div>
 <button class="btn primary" type="submit">Review request &amp; proceed to checkout →</button>
@@ -653,15 +671,19 @@ function openRequest(s){
  $('requestForm').classList.remove('hide');$('requestCheckout').classList.add('hide');
  $('reqDropoff').required=isDriverRequest(s);$('reqDropoff').placeholder='Destination: village, street or nearby mapped landmark';
  let ride=isRideService(s);
- $('rideDistanceWrap').classList.toggle('hide',!ride);$('rideFareBox').classList.toggle('hide',!ride);
+ $('rideDistanceWrap').classList.toggle('hide',!ride);$('rideFareBox').classList.toggle('hide',!ride);$('rideShareOptions').classList.toggle('hide',!ride);
  $('reqKm').required=ride;$('reqKm').value='';
- $('rideFare').textContent='R20.00';$('rideFareBreakdown').textContent='R20 base fare + R5 per kilometre';
+ $('rideMode').value='private';$('ridePassengers').value='1';$('rideTime').value='';$('rideDate').value='';
+ const dateInput=$('rideDate');const now=new Date();const localToday=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);dateInput.min=localToday;dateInput.required=ride;
+ $('rideFare').textContent='R20.00';$('rideFareBreakdown').textContent='R20 base fare + R5 per kilometre';$('rideShareHint').textContent='A private vehicle fare is shown after the real road route is calculated.';
  $('reqPickup').placeholder=ride?'Pickup: village, street or nearby mapped landmark':'Enter village, area or nearest landmark';
  showView('request');
 }
 function requestPayload(){
  let service=$('reqService').value.trim(),name=$('reqName').value.trim(),phone=$('reqPhone').value.trim(),pickup=$('reqPickup').value.trim(),dropoff=$('reqDropoff').value.trim(),notes=$('reqDetails').value.trim(),km=Number(requestRouteKm||0);
- return{service,name,phone,pickup,dropoff,notes,km};
+ const ride=isRideService(service),rideMode=ride?$('rideMode').value:'private',passengerCount=ride?Number($('ridePassengers').value||1):null;
+ const fare=ride?rideFare(km):null;
+ return{service,name,phone,pickup,dropoff,notes,km,rideMode,passengerCount,travelDate:ride?$('rideDate').value:null,travelTime:ride?$('rideTime').value:null,estimatedPerPassenger:ride&&rideMode==='group_split'&&passengerCount?Number((fare/passengerCount).toFixed(2)):null};
 }
 
 /* OpenStreetMap geocoding + OSRM driving distance */
@@ -780,9 +802,18 @@ function isRideService(s){return /ride|delivery|petrol|diesel|gas swap/i.test(s)
 function isDriverRequest(s){return /ride|food delivery|petrol|diesel|gas swap/i.test(s)}
 function rideFare(km){return 20+Math.max(0,Number(km)||0)*5}
 function updateRideFare(){
- let km=Number(requestRouteKm||0),fare=rideFare(km);
+ let km=Number(requestRouteKm||0),fare=rideFare(km),mode=$('rideMode')?.value||'private',passengers=Number($('ridePassengers')?.value||1);
  $('rideFare').textContent='R'+fare.toFixed(2);
- $('rideFareBreakdown').textContent='R20.00 base fare + '+km.toFixed(1)+' km × R5.00 = R'+fare.toFixed(2);
+ if(mode==='group_split'){
+  $('rideFareBreakdown').textContent='Estimated vehicle fare R'+fare.toFixed(2)+' ÷ '+passengers+' passengers = about R'+(fare/passengers).toFixed(2)+' each (your group only).';
+  $('rideShareHint').textContent='Your group shares one estimated vehicle fare. Final fare is confirmed after the driver accepts.';
+ }else if(mode==='shared_seat'){
+  $('rideFareBreakdown').textContent='Estimated whole-vehicle route cost R'+fare.toFixed(2)+'. Your per-seat fare will be confirmed when Izandla matches available seats.';
+  $('rideShareHint').textContent='Request seats on a scheduled route. Izandla must match you with a verified driver and confirm the per-seat price before payment.';
+ }else{
+  $('rideFareBreakdown').textContent='R20.00 base fare + '+km.toFixed(1)+' km × R5.00 = R'+fare.toFixed(2);
+  $('rideShareHint').textContent='Private vehicle hire: the estimated fare is for the whole vehicle.';
+ }
 }
 function editRequest(){$('requestCheckout').classList.add('hide');$('rideJourney').classList.add('hide');$('requestForm').classList.remove('hide')}
 function rideStatusLabel(status){const s=String(status||'new').toLowerCase();if(['completed','successful'].includes(s))return 'completed';if(['in_progress','picked_up','on_trip'].includes(s))return 'in_progress';if(['accepted','assigned','driver_assigned'].includes(s))return 'accepted';return 'new'}
@@ -796,21 +827,27 @@ async function submitRequest(e){
  if(!r.name||!r.phone||!r.pickup)return toast('Complete your name, WhatsApp and pickup/service address.');
  if(isDriverRequest(r.service)&&!r.dropoff)return toast('Enter the destination.');
  if(isRideService(r.service)&&(!requestRouteKm||requestRouteKm<=0||requestDistanceType!=='road_route'))return toast('A verified OpenStreetMap road route is required before continuing.');
+ if(isRideService(r.service)&&!r.travelDate)return toast('Choose your travel date before continuing.');
  let fare=isRideService(r.service)?rideFare(r.km):null;pendingRequest={...r,fare};
  let lines=`<div class="checkout-line"><span>Service</span><strong>${esc(r.service)}</strong></div><div class="checkout-line"><span>Pickup</span><strong>${esc(r.pickup)}</strong></div><div class="checkout-line"><span>Destination</span><strong>${esc(r.dropoff||'Not applicable')}</strong></div>`;
- if(fare!==null)lines+=`<div class="checkout-line"><span>Base fare</span><span>R20.00</span></div><div class="checkout-line"><span>Distance (${r.km.toFixed(1)} km × R5)</span><span>R${(r.km*5).toFixed(2)}</span></div><div class="checkout-line total-line"><span>Estimated total</span><strong>R${fare.toFixed(2)}</strong></div>`;
- else lines+='<div class="checkout-line"><span>Price</span><strong>Quote / confirmation required</strong></div>';
+ if(isRideService(r.service)){
+  const modeLabels={private:'Private vehicle',group_split:'Shared group — split your group fare',shared_seat:'Request seats on a shared ride'};
+  lines+=`<div class="checkout-line"><span>Trip type</span><strong>${modeLabels[r.rideMode]||modeLabels.private}</strong></div><div class="checkout-line"><span>Passengers requested</span><strong>${r.passengerCount}</strong></div><div class="checkout-line"><span>Travel date / time</span><strong>${esc(r.travelDate)} ${esc(r.travelTime||'time to be confirmed')}</strong></div>`;
+  if(r.rideMode==='shared_seat')lines+=`<div class="checkout-line"><span>Seat price</span><strong>To be confirmed by Izandla</strong></div><div class="checkout-line"><span>Indicative whole-vehicle route cost</span><strong>R${fare.toFixed(2)}</strong></div>`;
+  else if(r.rideMode==='group_split')lines+=`<div class="checkout-line"><span>Estimated vehicle fare</span><strong>R${fare.toFixed(2)}</strong></div><div class="checkout-line total-line"><span>Estimated per person (your group)</span><strong>R${r.estimatedPerPassenger.toFixed(2)}</strong></div>`;
+  else lines+=`<div class="checkout-line total-line"><span>Estimated private vehicle fare</span><strong>R${fare.toFixed(2)}</strong></div>`;
+ }else lines+='<div class="checkout-line"><span>Price</span><strong>Quote / confirmation required</strong></div>';
  $('requestCheckoutLines').innerHTML=lines;$('requestForm').classList.add('hide');$('requestCheckout').classList.remove('hide');
 }
 async function confirmRequestCheckout(){
  if(!pendingRequest)return;
  let r=pendingRequest,payment=$('requestPayment').value,isRide=isRideService(r.service);
  let routeData=requestRoutePoints?{pickup_coordinates:{lat:requestRoutePoints.pickup.lat,lon:requestRoutePoints.pickup.lon},dropoff_coordinates:{lat:requestRoutePoints.dropoff.lat,lon:requestRoutePoints.dropoff.lon},...routeUrlBundle(requestRoutePoints.pickup,requestRoutePoints.dropoff)}:{};
- let details={pickup_address:r.pickup,dropoff_address:r.dropoff||null,estimated_distance_km:isRide?r.km:null,distance_calculation_type:isRide?'road_route':null,distance_is_estimate:false,base_fare:isRide?20:null,per_km_rate:isRide?5:null,estimated_fare:r.fare,customer_notes:r.notes,source:'customer_web',payment_method:payment,payment_status:'pending',...routeData,store_commission_percent:0,liquor_commission_percent:2,izandla_deduction_amount:5,izandla_deduction_trigger:'only_after_successful_completion'};
+ let details={pickup_address:r.pickup,dropoff_address:r.dropoff||null,estimated_distance_km:isRide?r.km:null,distance_calculation_type:isRide?'road_route':null,distance_is_estimate:false,base_fare:isRide?20:null,per_km_rate:isRide?5:null,estimated_fare:isRide&&r.rideMode==='shared_seat'?null:r.fare,estimated_vehicle_fare_zar:isRide?r.fare:null,ride_type:isRide?r.rideMode:null,passenger_count:isRide?r.passengerCount:null,travel_date:isRide?r.travelDate:null,preferred_departure_time:isRide?(r.travelTime||null):null,estimated_per_passenger_zar:isRide&&r.rideMode==='group_split'?r.estimatedPerPassenger:null,seat_price_status:isRide&&r.rideMode==='shared_seat'?'awaiting_driver_and_seat_match':null,customer_notes:r.notes,source:'customer_web',payment_method:payment,payment_status:'pending',...routeData,store_commission_percent:0,liquor_commission_percent:2,izandla_deduction_amount:5,izandla_deduction_trigger:'only_after_successful_completion'};
  try{
   const savedRequestId=await insertRequest({service:r.service,customer_name:r.name,phone:r.phone,details,status:'new',verified:false,available_to_drivers:isDriverRequest(r.service)});
   if(isRide)startCustomerRideTracking(savedRequestId);
-  contactWhatsApp(`IZANDLA ONE REQUEST\nService: ${r.service}\nName: ${r.name}\nWhatsApp: ${r.phone}\nPickup: ${r.pickup}\nDestination: ${r.dropoff||'Not supplied'}\nDistance: ${isRide?r.km+' km':'Not applicable'}\nEstimated fare: ${r.fare!==null?'R'+r.fare.toFixed(2):'Quote required'}\nPayment preference: ${payment}\nNotes: ${r.notes||'None'}`);
+  contactWhatsApp(`IZANDLA ONE REQUEST\nService: ${r.service}\nName: ${r.name}\nWhatsApp: ${r.phone}\nPickup: ${r.pickup}\nDestination: ${r.dropoff||'Not supplied'}\nDistance: ${isRide?r.km+' km':'Not applicable'}\nTrip type: ${isRide?r.rideMode:'Not applicable'}\nPassengers: ${isRide?r.passengerCount:'Not applicable'}\nTravel date/time: ${isRide?r.travelDate+' '+(r.travelTime||'time to confirm'):'Not applicable'}\nEstimated fare: ${isRide&&r.rideMode==='shared_seat'?'Seat price to be confirmed':r.fare!==null?'R'+r.fare.toFixed(2):'Quote required'}\nPayment preference: ${payment}\nNotes: ${r.notes||'None'}`);
   pendingRequest=null;$('requestCheckout').classList.add('hide');$('requestForm').reset();
   toast('Request submitted. Izandla will confirm your provider and payment arrangement.');
  }catch(err){toast('Request not saved: '+err.message)}
