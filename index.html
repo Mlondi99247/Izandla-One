@@ -103,6 +103,11 @@ footer a{color:#bae6fd}
 .main-menu .menu-button strong{font-size:1.05rem}
 .main-menu .menu-button span:last-child{font-size:.8rem;color:var(--muted)}
 .main-menu .menu-button.featured{background:linear-gradient(145deg,#e0f2fe,#fff);border:2px solid #7dd3fc}
+.main-menu .menu-button.shared-rides-cta{grid-column:1/-1;min-height:168px;padding:22px 16px;background:linear-gradient(115deg,#075985,#0284c7 58%,#38bdf8);border:3px solid #bae6fd;box-shadow:0 12px 28px #07598535;color:#fff;gap:7px}
+.main-menu .menu-button.shared-rides-cta .emoji{font-size:2.8rem}
+.main-menu .menu-button.shared-rides-cta strong{font-size:1.45rem;letter-spacing:.04em;color:#fff}
+.main-menu .menu-button.shared-rides-cta span:last-child{font-size:.9rem;color:#e0f2fe}
+.main-menu .menu-button.shared-rides-cta .shared-rides-action{display:inline-block;margin-top:5px;padding:8px 14px;border-radius:999px;background:#fff;color:#075985;font-weight:900;font-size:.82rem}
 .main-menu .menu-button:last-child{grid-column:1/-1;min-height:105px}
 .auto-combo{background:linear-gradient(120deg,#082f49,#0369a1);color:white;border-radius:19px;padding:19px;margin-top:18px}
 .auto-combo h2{margin:0 0 5px}
@@ -191,7 +196,7 @@ footer a{color:#bae6fd}
 </div>
 <div class="main-menu">
 <button class="menu-button featured" onclick="openRequest('Ride request')"><span class="emoji">🚗</span><strong>Rides</strong><span>Request a safe, reliable trip</span></button>
-<button class="menu-button featured" onclick="location.href='/shared-rides.html'"><span class="emoji">🚐</span><strong>Shared Rides</strong><span>Share long-distance trips · book a seat</span></button>
+<a class="menu-button featured shared-rides-cta" href="/shared-rides.html" aria-label="Open Shared Rides and book a long-distance seat"><span class="emoji">🚐</span><strong>SHARED RIDES</strong><span>LONG-DISTANCE TRAVEL · SHARE THE FARE · BOOK YOUR SEAT</span><span class="shared-rides-action">TAP HERE TO FIND OR OFFER A RIDE →</span></a>
 <button class="menu-button featured" onclick="showView('food')"><span class="emoji">🍔</span><strong>Meals</strong><span>Restaurants and groceries</span></button>
 <button class="menu-button featured" onclick="showView('cleaning')"><span class="emoji">🧹</span><strong>Cleaning</strong><span>Home, business and vehicle care</span></button>
 <button class="menu-button featured" onclick="showView('garden')"><span class="emoji">🌳</span><strong>Garden & Property Care</strong><span>Grass cutting, tree care, schools and renovations</span></button>
