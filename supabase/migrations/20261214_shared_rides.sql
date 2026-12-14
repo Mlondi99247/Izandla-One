@@ -46,7 +46,14 @@ drop policy if exists "Anyone can view open shared trips" on public.izandla_shar
 create policy "Anyone can view open shared trips"
 on public.izandla_shared_trips for select
 to anon, authenticated
-using (status = 'open' or driver_user_id = auth.uid());
+using (
+  status = 'open'
+  or driver_user_id = auth.uid()
+  or exists (
+    select 1 from public.izandla_shared_bookings b
+    where b.trip_id = id and b.customer_user_id = auth.uid()
+  )
+);
 
 drop policy if exists "Customers and trip drivers can view shared bookings" on public.izandla_shared_bookings;
 create policy "Customers and trip drivers can view shared bookings"
