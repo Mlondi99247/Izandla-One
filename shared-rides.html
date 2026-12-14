@@ -122,12 +122,19 @@ async function start(u){
 }
 async function geocode(q){
  const term=String(q||"").trim();if(term.length<2)throw Error("Enter a town or nearby mapped landmark.");
- const query=new URLSearchParams({format:"jsonv2",limit:"5",countrycodes:"za",q:term+", South Africa"});
- const res=await fetch("https://nominatim.openstreetmap.org/search?"+query,{headers:{Accept:"application/json"}});
- if(!res.ok)throw Error("Place search is unavailable. Try again.");
- const rows=await res.json();if(!rows.length)throw Error("OpenStreetMap could not find "+term+". Try a nearby town centre, shop or landmark.");
- const exact=rows.find(x=>String(x.display_name).toLowerCase().includes(term.toLowerCase()))||rows[0];
- return {lat:Number(exact.lat),lon:Number(exact.lon),label:exact.display_name};
+ const variants=[term+", South Africa"];
+ if(/bizana|mbizana/i.test(term))variants.push("Mbizana, Bizana, Eastern Cape, South Africa","Bizana, Eastern Cape, South Africa");
+ if(/flagstaff/i.test(term))variants.push("Flagstaff, Eastern Cape, South Africa");
+ let best=null;
+ for(const candidate of [...new Set(variants)]){
+  const query=new URLSearchParams({format:"jsonv2",limit:"5",countrycodes:"za",q:candidate});
+  const res=await fetch("https://nominatim.openstreetmap.org/search?"+query,{headers:{Accept:"application/json"}});
+  if(!res.ok)continue;
+  const rows=await res.json();
+  if(rows.length){best=rows.find(x=>String(x.display_name).toLowerCase().includes(term.toLowerCase()))||rows[0];break;}
+ }
+ if(!best)throw Error("OpenStreetMap could not find "+term+". For Bizana, try Mbizana or a nearby mapped town centre, shop or landmark.");
+ return {lat:Number(best.lat),lon:Number(best.lon),label:best.display_name};
 }
 async function calculateRoute(){
  routeData=null;$("publishButton").disabled=true;$("routeStatus").textContent="Finding towns and calculating the driving route…";$("farePreview").classList.add("hide");
