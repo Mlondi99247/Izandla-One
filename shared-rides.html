@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#087fc1">
+<title>Izandla One | Shared Rides</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--blue:#087fc1;--deep:#07558e;--pale:#eaf7ff;--ink:#173b55;--muted:#6c8498;--line:#d9eaf5}
+*{box-sizing:border-box}body{margin:0;background:#f3f9fd;color:var(--ink);font:15px Arial,sans-serif}
+header{background:linear-gradient(120deg,#07558e,#38bdf8);color:white;padding:20px 16px;border-radius:0 0 22px 22px}
+.head{max-width:900px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.brand{font-size:20px;font-weight:900}.tag{font-size:12px;margin-top:5px}
+main{max-width:900px;margin:18px auto;padding:0 14px}.card{background:white;border:1px solid var(--line);border-radius:17px;padding:17px;margin:0 0 14px;box-shadow:0 4px 16px #164b6c0b}
+h2{font-size:19px;margin:0 0 12px;color:var(--deep)}h3{font-size:16px;margin:0 0 8px}
+p{line-height:1.5}.muted,.small{color:var(--muted);font-size:12px}
+label{display:block;font-size:13px;font-weight:700;margin:10px 0 5px}
+input,select{width:100%;padding:12px;border:1px solid #c8dce9;border-radius:10px;font-size:15px;background:white;color:#173b55}
+button,.linkbtn{border:0;border-radius:10px;padding:12px 15px;background:var(--blue);color:white;font-weight:800;font-size:14px;cursor:pointer;text-decoration:none;display:inline-block}
+button.secondary,.linkbtn.secondary{background:#e6f4ff;color:var(--deep)}button:disabled{opacity:.5;cursor:not-allowed}
+.full{width:100%;margin-top:10px}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pill{display:inline-block;background:#e8f5ff;color:#07558e;border-radius:30px;padding:5px 9px;font-size:11px;font-weight:800}
+.trip{border:1px solid var(--line);border-radius:13px;padding:14px;margin:10px 0}
+.trip-top{display:flex;justify-content:space-between;gap:10px;align-items:start}
+.fare{font-size:23px;font-weight:900;color:var(--blue)}
+.status{padding:10px;border-radius:10px;background:var(--pale);font-size:13px;white-space:pre-wrap;margin-top:10px}
+.hide{display:none!important}
+#authMessage,#message{font-size:13px;margin-top:8px;white-space:pre-wrap}
+hr{border:0;border-top:1px solid var(--line);margin:14px 0}
+@media(max-width:560px){.row{grid-template-columns:1fr}.head{align-items:flex-start}}
+</style>
+</head>
+<body>
+<header><div class="head"><div><div class="brand">🤝🏿 IZANDLA ONE · SHARED RIDES</div><div class="tag">Quality uplifts the world 🌎</div></div><a class="linkbtn secondary" href="/">Home</a></div></header>
+<main>
+<section id="authCard" class="card">
+<h2>Sign in to Shared Rides</h2>
+<p class="small">Customers sign in to reserve seats. Approved drivers sign in to publish trips.</p>
+<label>Email address</label><input id="email" type="email" autocomplete="email" placeholder="Email">
+<label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Password">
+<div class="row"><button onclick="signIn()">Sign in</button><button class="secondary" onclick="signUp()">Create account</button></div>
+<div id="authMessage"></div>
+</section>
+
+<section id="app" class="hide">
+<div class="card">
+<div class="trip-top"><div><h2 id="welcome">Shared Rides</h2><div class="small" id="accountRole"></div></div><button class="secondary" onclick="signOut()">Sign out</button></div>
+<p class="small">Book only the seats you need. The trip fare is divided equally across the published passenger-seat capacity, so every passenger sees the same price per seat.</p>
+</div>
+
+<section id="driverPanel" class="card hide">
+<h2>Publish a long-distance trip</h2>
+<p class="small">Only verified and activated Izandla drivers can publish. Enter the route towns or mapped landmarks; the app calculates the driving distance using OpenStreetMap routing.</p>
+<div class="row">
+<div><label>From town / pickup</label><input id="origin" placeholder="e.g. Durban"></div>
+<div><label>To town / destination</label><input id="destination" placeholder="e.g. Bizana"></div>
+</div>
+<div class="row">
+<div><label>Departure date and time</label><input id="departure" type="datetime-local"></div>
+<div><label>Available passenger seats (not including driver)</label><select id="capacity"><option value="4">4 seats</option><option value="5">5 seats</option><option value="6">6 seats</option><option value="7" selected>7 seats · Avanza / suitable vehicle</option><option value="3">3 seats</option><option value="2">2 seats</option><option value="1">1 seat</option></select></div>
+</div>
+<button class="secondary full" onclick="calculateRoute()">Calculate verified road distance & fare</button>
+<div id="routeStatus" class="status">Choose both towns, then calculate the road route.</div>
+<div id="farePreview" class="status hide"></div>
+<button id="publishButton" class="full" onclick="publishTrip()" disabled>Publish shared trip</button>
+</section>
+
+<section class="card">
+<h2>Find a shared ride</h2>
+<div class="row">
+<div><label>From town</label><input id="filterOrigin" placeholder="e.g. Durban"></div>
+<div><label>To town</label><input id="filterDestination" placeholder="e.g. Bizana"></div>
+</div>
+<button class="full secondary" onclick="loadTrips()">Search available trips</button>
+<div id="tripList" class="status">Loading available shared rides…</div>
+</section>
+
+<section id="myTripsPanel" class="card hide">
+<h2>My published trips & passengers</h2>
+<div id="myTrips">No published trips yet.</div>
+</section>
+<section id="myBookingsPanel" class="card">
+<h2>My seat bookings</h2>
+<div id="myBookings">No bookings yet.</div>
+</section>
+<div id="message"></div>
+</section>
+</main>
+<script>
+const SUPABASE_URL="https://ejsdxxapryebecgmkekf.supabase.co";
+const SUPABASE_KEY="sb_publishable_hvKxq3KkZNrmKMSNXlyYWg_hmFm5AYd";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const $=id=>document.getElementById(id);
+let user=null,driverMode=false,routeData=null;
+function say(t){$("message").textContent=t}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function signIn(){
+ $("authMessage").textContent="Signing in…";
+ const {data,error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
+ if(error){$("authMessage").textContent=error.message;return}
+ await start(data.user);
+}
+async function signUp(){
+ $("authMessage").textContent="Creating account…";
+ const {data,error}=await db.auth.signUp({email:$("email").value.trim(),password:$("password").value});
+ if(error){$("authMessage").textContent=error.message;return}
+ $("authMessage").textContent=data.session?"Account created.":"Account created. Confirm your email, then sign in.";
+ if(data.user&&data.session)await start(data.user);
+}
+async function signOut(){await db.auth.signOut();location.reload()}
+async function start(u){
+ user=u;
+ $("authCard").classList.add("hide");$("app").classList.remove("hide");
+ $("welcome").textContent="Welcome to Shared Rides";
+ $("accountRole").textContent=u.email||"Signed in";
+ const {data:profile}=await db.from("izandla_profiles").select("role").eq("user_id",u.id).maybeSingle();
+ const {data:driver}=await db.from("izandla_drivers").select("id,verified,activated").eq("user_id",u.id).maybeSingle();
+ driverMode=!!(String(profile?.role||"").toLowerCase()==="driver"&&driver?.verified&&driver?.activated);
+ if(driverMode){$("driverPanel").classList.remove("hide");$("myTripsPanel").classList.remove("hide");}
+ await loadTrips();await loadMyBookings();if(driverMode)await loadMyTrips();
+}
+async function geocode(q){
+ const term=String(q||"").trim();if(term.length<2)throw Error("Enter a town or nearby mapped landmark.");
+ const query=new URLSearchParams({format:"jsonv2",limit:"5",countrycodes:"za",q:term+", South Africa"});
+ const res=await fetch("https://nominatim.openstreetmap.org/search?"+query,{headers:{Accept:"application/json"}});
+ if(!res.ok)throw Error("Place search is unavailable. Try again.");
+ const rows=await res.json();if(!rows.length)throw Error("OpenStreetMap could not find "+term+". Try a nearby town centre, shop or landmark.");
+ const exact=rows.find(x=>String(x.display_name).toLowerCase().includes(term.toLowerCase()))||rows[0];
+ return {lat:Number(exact.lat),lon:Number(exact.lon),label:exact.display_name};
+}
+async function calculateRoute(){
+ routeData=null;$("publishButton").disabled=true;$("routeStatus").textContent="Finding towns and calculating the driving route…";$("farePreview").classList.add("hide");
+ try{
+  const a=await geocode($("origin").value),b=await geocode($("destination").value);
+  const url="https://router.project-osrm.org/route/v1/driving/"+a.lon+","+a.lat+";"+b.lon+","+b.lat+"?overview=false&steps=false";
+  const response=await fetch(url);if(!response.ok)throw Error("Road routing is unavailable. Please retry.");
+  const result=await response.json();if(result.code!=="Ok"||!result.routes?.length)throw Error("No driving route was found between these towns.");
+  const route=result.routes[0],km=route.distance/1000,total=Math.round((20+km*5)*100)/100,capacity=Number($("capacity").value),perSeat=Math.round(total/capacity*100)/100;
+  const google="https://www.google.com/maps/dir/?api=1&origin="+encodeURIComponent(a.lat+","+a.lon)+"&destination="+encodeURIComponent(b.lat+","+b.lon)+"&travelmode=driving";
+  const osm="https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route="+a.lat+"%2C"+a.lon+"%3B"+b.lat+"%2C"+b.lon;
+  routeData={km,total,google,osm};
+  $("routeStatus").textContent="Verified road distance: "+km.toFixed(2)+" km · Approx. "+Math.round(route.duration/60)+" minutes.\n"+a.label+" → "+b.label;
+  $("farePreview").innerHTML="<b>Estimated whole-vehicle fare: R"+total.toFixed(2)+"</b><br>Passenger seats: "+capacity+"<br><span class='fare'>R"+perSeat.toFixed(2)+" per seat</span><br><a target='_blank' rel='noopener' href='"+google+"'>Google Maps directions</a> · <a target='_blank' rel='noopener' href='"+osm+"'>OpenStreetMap directions</a>";
+  $("farePreview").classList.remove("hide");$("publishButton").disabled=false;
+ }catch(e){$("routeStatus").textContent=e.message;routeData=null}
+}
+$("capacity").addEventListener("change",()=>{if(routeData)calculateRoute()});
+async function publishTrip(){
+ if(!driverMode)return say("Only an approved, activated driver can publish a trip.");
+ if(!routeData)return say("Calculate a verified road route first.");
+ const departure=new Date($("departure").value);
+ if(!$("departure").value||!Number.isFinite(departure.getTime()))return say("Choose a departure date and time.");
+ if(departure<=new Date())return say("Choose a future departure time.");
+ $("publishButton").disabled=true;
+ const {data,error}=await db.rpc("izandla_publish_shared_trip",{p_origin:$("origin").value.trim(),p_destination:$("destination").value.trim(),p_departure_at:departure.toISOString(),p_distance_km:routeData.km,p_seat_capacity:Number($("capacity").value),p_google_maps_url:routeData.google,p_openstreetmap_url:routeData.osm});
+ if(error){say("Trip could not be published: "+error.message);$("publishButton").disabled=false;return}
+ say("Your shared trip is published. Customers can now reserve seats.");
+ $("origin").value="";$("destination").value="";$("departure").value="";routeData=null;$("farePreview").classList.add("hide");$("routeStatus").textContent="Trip published.";
+ await loadTrips();await loadMyTrips();
+}
+async function loadTrips(){
+ $("tripList").textContent="Searching shared rides…";
+ let q=db.from("izandla_shared_trips").select("id,driver_user_id,origin,destination,departure_at,distance_km,total_fare,seat_capacity,seats_booked,status,google_maps_url,openstreetmap_url").eq("status","open").gt("departure_at",new Date().toISOString()).order("departure_at",{ascending:true}).limit(100);
+ const from=$("filterOrigin").value.trim(),to=$("filterDestination").value.trim();
+ if(from)q=q.ilike("origin","%"+from+"%");if(to)q=q.ilike("destination","%"+to+"%");
+ const {data,error}=await q;if(error){$("tripList").textContent="Could not load trips: "+error.message;return}
+ if(!data?.length){$("tripList").textContent="No matching shared rides are published yet. Approved drivers can publish a route above.";return}
+ $("tripList").innerHTML=data.map(t=>{
+  const left=t.seat_capacity-t.seats_booked,per=Math.round(Number(t.total_fare)/Number(t.seat_capacity)*100)/100;
+  return "<article class='trip'><div class='trip-top'><div><h3>"+esc(t.origin)+" → "+esc(t.destination)+"</h3><div class='small'>"+new Date(t.departure_at).toLocaleString()+"</div></div><span class='pill'>"+left+" seat(s) left</span></div><p class='small'>"+Number(t.distance_km).toFixed(1)+" km · "+t.seat_capacity+" passenger seats · "+(t.seats_booked)+" booked</p><div class='fare'>R"+per.toFixed(2)+" / seat</div><div class='small'>Fare per seat is fixed from the full vehicle capacity. Whole-vehicle fare: R"+Number(t.total_fare).toFixed(2)+"</div><div class='row' style='margin-top:10px'><div><label>Your name</label><input id='name-"+t.id+"' placeholder='Passenger name'></div><div><label>WhatsApp number</label><input id='phone-"+t.id+"' placeholder='Phone number'></div></div><label>Seats to reserve</label><select id='seats-"+t.id+"'>"+Array.from({length:left},(_,i)=>"<option value='"+(i+1)+"'>"+(i+1)+" seat(s)</option>").join("")+"</select><button class='full' onclick=\"bookSeats('"+t.id+"')\">Reserve seats</button>"+(t.google_maps_url?"<a target='_blank' rel='noopener' href='"+esc(t.google_maps_url)+"'>Google Maps route ↗</a>":"")+"</article>";
+ }).join("");
+}
+async function bookSeats(id){
+ const name=$("name-"+id).value.trim(),phone=$("phone-"+id).value.trim(),seats=Number($("seats-"+id).value);
+ const {data,error}=await db.rpc("izandla_book_shared_seats",{p_trip_id:id,p_passenger_name:name,p_passenger_phone:phone,p_seats:seats});
+ if(error){say("Seat reservation failed: "+error.message);return}
+ say("Seat(s) reserved successfully. Total: R"+Number(data.total_amount).toFixed(2)+" · R"+Number(data.fare_per_seat).toFixed(2)+" per seat. Payment arrangements will be confirmed with the driver.");
+ await loadTrips();await loadMyBookings();if(driverMode)await loadMyTrips();
+}
+async function loadMyBookings(){
+ const {data,error}=await db.from("izandla_shared_bookings").select("id,trip_id,passenger_name,seats,fare_per_seat,total_amount,status,created_at").eq("customer_user_id",user.id).order("created_at",{ascending:false}).limit(50);
+ if(error){$("myBookings").textContent="Bookings will appear here after the shared-rides migration is applied.";return}
+ if(!data?.length){$("myBookings").textContent="No seat bookings yet.";return}
+ const ids=[...new Set(data.map(x=>x.trip_id))];
+ const trips=await db.from("izandla_shared_trips").select("id,origin,destination,departure_at").in("id",ids);
+ const map=new Map((trips.data||[]).map(x=>[x.id,x]));
+ $("myBookings").innerHTML=data.map(b=>{const t=map.get(b.trip_id)||{};return "<div class='trip'><b>"+esc(t.origin||"Trip")+" → "+esc(t.destination||"")+"</b><p class='small'>"+(t.departure_at?new Date(t.departure_at).toLocaleString():"")+"</p>"+b.seats+" seat(s) · R"+Number(b.total_amount).toFixed(2)+" · "+esc(b.status)+"</div>"}).join("");
+}
+async function loadMyTrips(){
+ const {data,error}=await db.from("izandla_shared_trips").select("*").eq("driver_user_id",user.id).order("departure_at",{ascending:false}).limit(50);
+ if(error){$("myTrips").textContent=error.message;return}
+ if(!data?.length){$("myTrips").textContent="No published trips yet.";return}
+ const ids=data.map(x=>x.id),bookings=await db.from("izandla_shared_bookings").select("trip_id,passenger_name,passenger_phone,seats,total_amount,status").in("trip_id",ids);
+ $("myTrips").innerHTML=data.map(t=>{const people=(bookings.data||[]).filter(b=>b.trip_id===t.id&&b.status==="confirmed");return "<article class='trip'><b>"+esc(t.origin)+" → "+esc(t.destination)+"</b><p class='small'>"+new Date(t.departure_at).toLocaleString()+" · "+t.seats_booked+"/"+t.seat_capacity+" seats booked · "+esc(t.status)+"</p>"+(people.length?people.map(p=>"<p class='small'>"+esc(p.passenger_name)+" · "+esc(p.passenger_phone)+" · "+p.seats+" seat(s) · R"+Number(p.total_amount).toFixed(2)+"</p>").join(""):"<p class='small'>No passengers booked yet.</p>")+"</article>"}).join("");
+}
+(async()=>{const {data}=await db.auth.getSession();if(data.session?.user)await start(data.session.user)})();
+</script>
+</body>
+</html>
